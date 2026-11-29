@@ -38,6 +38,26 @@ jobs:
           find sdk-notices -type f | grep -Ei '/(gcc|newlib|pspsdk|pthread)[^/]*/' | sort
           python3 -m tools.build_manifest --eboot EBOOT.PBP --image "$image" --image-id "$image_id" --compiler-file "$RUNNER_TEMP/psp-compiler.txt" --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" --output build-manifest.json
           cat build-manifest.json
+      - name: Exercise clean local build and storage fixture
+        run: |
+          set -euo pipefail
+          bash tools/build_local.sh local-builds/ci-check
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from tools.build_manifest import validate
+          p=Path("local-builds/ci-check")
+          m=validate(json.loads((p/"build-manifest.json").read_text()), (p/"EBOOT.PBP").read_bytes())
+          assert m["origin"] == "local" and m["run_url"] is None
+          original=json.loads(Path("build-manifest.json").read_text())
+          assert m["commit"] == original["commit"] and m["tree"] == original["tree"]
+          print("local/CI EBOOT hash match:", m["eboot_sha256"] == original["eboot_sha256"])
+          PY
+          python3 -m tools.make_storage_fixture "$RUNNER_TEMP/PSPPERF.BIN"
+          python3 -m tools.make_storage_fixture "$RUNNER_TEMP/PSPPERF-copy.BIN"
+          cmp "$RUNNER_TEMP/PSPPERF.BIN" "$RUNNER_TEMP/PSPPERF-copy.BIN"
+          test "$(wc -c < "$RUNNER_TEMP/PSPPERF.BIN")" -eq 16777216
+          if python3 -m tools.make_storage_fixture "$RUNNER_TEMP/PSPPERF.BIN"; then exit 1; fi
       - name: Check out exact pthread source
         uses: actions/checkout@v4
         with:
