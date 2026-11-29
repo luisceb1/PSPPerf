@@ -1,4 +1,4 @@
-# PSPPerf 0.1 — experimental prototype
+# PSPPerf 0.2 — experimental prototype
 Independent PSP performance toolkit for reproducible measurements. No hardware results yet.
 
 ## Build
@@ -24,3 +24,6 @@ Record model, firmware, power source, storage and SDK image digest separately. R
 
 ## Cache sweep (0.2 experimental)
 Dependent indexed loads through a deterministic single-cycle permutation, 1 KiB to 1 MiB in powers of two. Seven repetitions of 1,048,576 loads per size after a full traversal. Divide elapsed_us by work_units and multiply by 1000 for ns/load. Checksums must agree within each size. The result includes loop overhead, address calculation and cache/TLB effects; it is not a direct measurement of intrinsic cache latency. No cache invalidation or privileged operations. Compare identical clocks and builds.
+
+## Optional read-only storage sweep
+Place an existing file of at least 16 MiB named PSPPERF.BIN beside the EBOOT (use a copy, not an original game file). Without it storage tests are skipped. Four block sizes (2, 4, 32, 128 KiB), sequential and deterministic random reads, seven trials each, 1 MiB per trial. The sequential test repeatedly reads the first MiB; random reads sample the first 16 MiB with replacement. Results include stdio, seeks and cache effects; they are not cold-media bandwidth. Compare the same file on each device. The input is never written. Missing or failed reads are reported on screen and omitted from CSV. Use identical file contents and compare checksums across equivalent trials. The 2 KiB block approximates a logical CD sector; raw BIN sectors may be 2352 bytes.
