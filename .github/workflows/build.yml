@@ -30,6 +30,8 @@ jobs:
           image_id="$(docker image inspect --format '{{.Id}}' "$image")"
           docker run --rm --platform linux/amd64 "$image" psp-gcc --version > "$RUNNER_TEMP/psp-compiler.txt"
           docker run --rm --platform linux/amd64 -v "$PWD:/source" -w /source "$image" make
+          docker run --rm --platform linux/amd64 -v "$PWD:/source" -w /source "$image" sh tools/collect_sdk_notices.sh
+          test -s PSPPerf.map
           python3 -m tools.build_manifest --eboot EBOOT.PBP --image "$image" --image-id "$image_id" --compiler-file "$RUNNER_TEMP/psp-compiler.txt" --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" --output build-manifest.json
           cat build-manifest.json
       - uses: actions/upload-artifact@v4
@@ -38,4 +40,8 @@ jobs:
           path: |
             EBOOT.PBP
             build-manifest.json
+            PSPPerf.map
+            LICENSE
+            docs/THIRD_PARTY.md
+            sdk-notices/
           if-no-files-found: error
