@@ -114,7 +114,8 @@ def analyze(stream, profile=None, storage_expected=None):
             issues.append(f"{name}: inconsistent checksums")
         summaries.append(dict(test=name,cpu_mhz=cpu,bus_mhz=bus,work_units=work,n=len(samples),
             median_us=median,mad_us=statistics.median(abs(x-median) for x in durations),
-            min_us=min(durations),max_us=max(durations),checksum_stable=stable))
+            min_us=min(durations),max_us=max(durations),checksum_stable=stable,
+            checksum=samples[0][2] if stable else None))
     if profile == "legacy-0.5" and seen & AUDIO:
         issues.append("audio rows contradict legacy profile")
     if storage_expected is False and seen & OPTIONAL:
