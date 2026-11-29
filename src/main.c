@@ -10,6 +10,7 @@
 #include "vector.h"
 #include "fixed.h"
 #include "pcm.h"
+#include "audio_output.h"
 #include "ge_transfer.h"
 PSP_MODULE_INFO("PSPPerf", 0, 0, 1);
 PSP_MAIN_THREAD_ATTR(PSP_THREAD_ATTR_USER | PSP_THREAD_ATTR_VFPU);
@@ -165,6 +166,7 @@ int main(void) {
         }
         pspDebugScreenPrintf("PCM mixer complete\n");
     }
+    audio_output_bench(f);
     pspDebugScreenPrintf("Starting final GE transfer benchmark\n");
     ge_transfer_bench(f);
     pspDebugScreenInit();

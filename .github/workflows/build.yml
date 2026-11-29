@@ -11,6 +11,7 @@ jobs:
       - run: cc -std=gnu99 -O2 -Wall -Wextra -Werror -fsanitize=undefined -Isrc src/fixed.c tests/test_fixed.c -o /tmp/test-fixed && /tmp/test-fixed
       - run: cc -std=gnu99 -O2 -Wall -Wextra -Werror -Isrc src/me_workload.c tests/test_me_workload.c -o /tmp/test-me && /tmp/test-me
       - run: cc -std=gnu99 -O2 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -Isrc src/pcm.c tests/test_pcm.c -o /tmp/test-pcm && /tmp/test-pcm
+      - run: cc -std=gnu99 -O2 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -Isrc src/audio_timing.c tests/test_audio_timing.c -o /tmp/test-audio && /tmp/test-audio
       - run: python3 -m unittest discover -s tests -p test_analysis.py
       - run: python3 -m unittest discover -s tests -p test_archive_session.py
   psp:

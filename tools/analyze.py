@@ -16,6 +16,8 @@ REQUIRED |= {f"chase_{2**i}B" for i in range(10,21)}
 REQUIRED |= {x for pair in PAIRS for x in pair}
 OPTIONAL = {f"storage_{mode}_{n}B" for mode in ("seq","random") for n in (2048,4096,32768,131072)}
 
+AUDIO = {f"audio_output_{n}_{mode}" for n in (256,1024,2048) for mode in ("first","steady","drain")}
+
 def analyze(stream):
     reader = csv.DictReader(stream)
     if reader.fieldnames != FIELDS:
@@ -37,7 +39,7 @@ def analyze(stream):
                 invalid.add((name[:-7],trial))
                 issues.append(f"{name} trial {trial}")
                 continue
-            if min(cpu,bus,work,us) <= 0:
+            if min(cpu,bus,work) <= 0 or us < 0 or (us == 0 and name not in AUDIO):
                 raise ValueError("nonpositive clock, workload or duration")
             key = (name,trial)
             if key in rows:
@@ -62,7 +64,8 @@ def analyze(stream):
         summaries.append(dict(test=name,cpu_mhz=cpu,bus_mhz=bus,work_units=work,n=len(samples),
             median_us=median,mad_us=statistics.median(abs(x-median) for x in durations),
             min_us=min(durations),max_us=max(durations),checksum_stable=stable))
-    expected = REQUIRED | (OPTIONAL if names & OPTIONAL else set())
+    audio_seen = (names | {name for name,_ in invalid} | {name.removesuffix("_skipped") for name in skipped}) & AUDIO
+    expected = REQUIRED | (OPTIONAL if names & OPTIONAL else set()) | (AUDIO if audio_seen else set())
     missing = {name:[i for i in range(7) if (name,i) not in rows] for name in sorted(expected)}
     missing = {k:v for k,v in missing.items() if v}
     comparisons = []

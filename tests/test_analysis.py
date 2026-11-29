@@ -34,6 +34,14 @@ class AnalysisTests(unittest.TestCase):
         self.assertFalse(report(lines)["comparisons"][0]["complete"])
     def test_malformed(self):
         self.assertTrue(report(["1,broken"])["issues"])
+    def test_audio_additive(self):
+        r=report(["1,audio_output_256_first,0,333,166,256,0,0"])
+        self.assertFalse(r["issues"])
+        self.assertIn("audio_output_2048_drain",r["missing"])
+        self.assertNotIn(0,r["missing"]["audio_output_256_first"])
+        r=report(["1,audio_output_256_first_failed,0,333,166,0,0,0"])
+        self.assertIn("audio_output_2048_drain",r["missing"])
+        self.assertNotIn("audio_output_2048_drain",report(paired())["missing"])
     def test_skipped(self):
         self.assertEqual(report(["1,ge_transfer_skipped,0,0,0,0,0,0"])["skipped"],["ge_transfer_skipped"])
 if __name__=="__main__":
