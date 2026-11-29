@@ -7,6 +7,7 @@
 #include "bench.h"
 #include "storage.h"
 #include "vector.h"
+#include "fixed.h"
 PSP_MODULE_INFO("PSPPerf", 0, 0, 1);
 PSP_MAIN_THREAD_ATTR(PSP_THREAD_ATTR_USER | PSP_THREAD_ATTR_VFPU);
 #define N (1024*1024)
@@ -122,6 +123,19 @@ int main(void) {
             else pspDebugScreenPrintf("Transform mismatch\n");
         }
     } else pspDebugScreenPrintf("VFPU transform validation failed; skipped\n");
+    static const int16_t fm[9]={4096,2048,0,0,-4096,0,0,0,4096};
+    static const int32_t ft[3]={3,-2,0};
+    static int16_t fv[768], fo[768];
+    for(unsigned i=0;i<768;i++) fv[i]=(int16_t)((int)(i%127)-63);
+    for(unsigned trial=0;trial<7;trial++) {
+        int cpu=scePowerGetCpuClockFrequencyInt(), bus=scePowerGetBusClockFrequencyInt();
+        uint64_t t=sceKernelGetSystemTimeWide();
+        for(unsigned rep=0;rep<1024;rep++) fixed_transform3(fo,fm,ft,fv,256);
+        uint64_t us=sceKernelGetSystemTimeWide()-t;
+        uint32_t sum=0;
+        for(unsigned i=0;i<768;i++) sum+=(uint16_t)fo[i];
+        fprintf(f,"1,fixed_q12_transform3,%u,%d,%d,262144,%llu,%u\n",trial,cpu,bus,(unsigned long long)us,(unsigned)sum);
+    }
     int error=ferror(f); if(fclose(f)!=0) error=1;
     pspDebugScreenPrintf(error?"CSV write failed\n":"Saved PSPPERF.CSV\n");
 done:
