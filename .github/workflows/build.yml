@@ -15,6 +15,8 @@ jobs:
       - run: cc -std=gnu99 -O2 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -Isrc src/bench.c src/fixed.c src/pcm.c tests/test_measurement_fixtures.c -o /tmp/test-fixtures && /tmp/test-fixtures
       - run: make -C accel
       - run: cc -std=c99 -O2 -Wall -Wextra -Werror -fsanitize=undefined,address -fno-sanitize-recover=all -Iaccel/include accel/src/pixels.c tests/test_accel_pixels.c -o /tmp/test-pixels && /tmp/test-pixels
+      - run: cc -std=c99 -O2 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -Iaccel/include -Iexperiments/pixels accel/src/pixels.c tests/test_pixel_fixture.c -o /tmp/test-pixel-fixture && /tmp/test-pixel-fixture
+      - run: python3 -m unittest discover -s tests -p test_pixel_analysis.py
       - run: python3 -m unittest discover -s tests -p test_analysis.py
       - run: python3 -m unittest discover -s tests -p test_archive_session.py
       - run: python3 -m unittest discover -s tests -p test_build_manifest.py
@@ -66,6 +68,20 @@ jobs:
           cmp "$RUNNER_TEMP/PSPPERF.BIN" "$RUNNER_TEMP/PSPPERF-copy.BIN"
           test "$(wc -c < "$RUNNER_TEMP/PSPPERF.BIN")" -eq 16777216
           if python3 -m tools.make_storage_fixture "$RUNNER_TEMP/PSPPERF.BIN"; then exit 1; fi
+      - name: Build independent pixel experiment using local script
+        run: |
+          set -euo pipefail
+          bash tools/build_local.sh local-builds/pixel-ci pixels
+          test -s local-builds/pixel-ci/PSPPixel.map
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from tools.build_manifest import validate
+          p=Path("local-builds/pixel-ci")
+          m=validate(json.loads((p/"build-manifest.json").read_text()), (p/"EBOOT.PBP").read_bytes())
+          assert m["origin"]=="local"
+          assert m["eboot_sha256"] != json.loads(Path("build-manifest.json").read_text())["eboot_sha256"]
+          PY
       - name: Check out exact pthread source
         uses: actions/checkout@v4
         with:

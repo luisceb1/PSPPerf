@@ -41,18 +41,29 @@ for n in (256,1024,2048):
     for mode, work in (("first",n),("steady",n*16),("drain",1)):
         name = f"audio_output_{n}_{mode}"
         WORK[name], CHECK[name] = work, 0
-assert set(WORK) == REQUIRED | OPTIONAL | AUDIO
+PIXEL_PAIRS = []
+for direction, hashes in (("forward",(265945317,2717827013,3702971845)),
+                          ("reverse",(2075949989,1567176805,3723657669))):
+    for n, checksum in zip((64,1024,32768),hashes):
+        pair=tuple(f"pixel_{direction}_{n}_{mode}" for mode in ("reference","packed"))
+        PIXEL_PAIRS.append(pair)
+        for name in pair:
+            WORK[name], CHECK[name] = 1048576, checksum
+PIXEL = {name for pair in PIXEL_PAIRS for name in pair}
+assert set(WORK) == REQUIRED | OPTIONAL | AUDIO | PIXEL
 SKIP_GROUPS = {
     "storage_skipped": OPTIONAL,
     "ge_transfer_skipped": {name for name in REQUIRED if name.startswith(("ram_vram_","ge_"))},
     "ge_copy4_skipped": {name for name in REQUIRED if name.startswith("ge_copy4_")},
 }
 
-PROFILES = ("legacy-0.5", "audio-v1")
+PROFILES = ("legacy-0.5", "audio-v1", "pixel-v1")
 
 def analyze(stream, profile=None, storage_expected=None):
     if profile is not None and profile not in PROFILES:
         raise ValueError("unknown benchmark profile")
+    pixel_profile = profile == "pixel-v1"
+    allowed = PIXEL if pixel_profile else REQUIRED | OPTIONAL | AUDIO
     reader = csv.DictReader(stream)
     if reader.fieldnames != FIELDS:
         raise ValueError("unexpected CSV header")
@@ -68,19 +79,19 @@ def analyze(stream, profile=None, storage_expected=None):
             if schema != 1 or not name or not 0 <= trial < 7 or not 0 <= checksum <= 0xffffffff:
                 raise ValueError("invalid schema, trial or checksum")
             if name.endswith("_skipped"):
-                if name not in SKIP_GROUPS or trial != 0 or any((cpu,bus,work,us,checksum)) or name in skipped:
+                if pixel_profile or name not in SKIP_GROUPS or trial != 0 or any((cpu,bus,work,us,checksum)) or name in skipped:
                     raise ValueError("invalid or duplicate skip marker")
                 skipped.append(name)
                 continue
             if name.endswith("_failed"):
                 base = name[:-7]
-                if base not in WORK or any((work,us,checksum)):
+                if base not in allowed or any((work,us,checksum)):
                     raise ValueError("invalid failure marker")
                 seen.add(base)
                 invalid.add((base,trial))
                 issues.append(f"{name} trial {trial}")
                 continue
-            if name not in WORK:
+            if name not in allowed:
                 raise ValueError("unknown test name")
             seen.add(name)
             if work != WORK[name] or (name in CHECK and checksum != CHECK[name]):
@@ -123,10 +134,14 @@ def analyze(stream, profile=None, storage_expected=None):
     if storage_expected is True and "storage_skipped" in skipped:
         issues.append("storage skipped despite declared input")
     expected = REQUIRED | (OPTIONAL if storage_expected is True or seen & OPTIONAL else set()) | (AUDIO if profile == "audio-v1" or seen & AUDIO else set())
+    if pixel_profile:
+        expected = PIXEL
+        if storage_expected is True:
+            issues.append("pixel profile does not use a storage fixture")
     missing = {name:[i for i in range(7) if (name,i) not in rows] for name in sorted(expected)}
     missing = {k:v for k,v in missing.items() if v}
     comparisons = []
-    for baseline,candidate in PAIRS:
+    for baseline,candidate in (PIXEL_PAIRS if pixel_profile else PAIRS):
         ratios, reasons = [], []
         clocks = set()
         checksums = set()
