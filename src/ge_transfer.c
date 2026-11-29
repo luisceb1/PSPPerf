@@ -1,10 +1,12 @@
 #include "ge_transfer.h"
 #include "bench.h"
+#include "measurement.h"
 #include <pspgu.h>
 #include <pspge.h>
 #include <pspkernel.h>
 #include <psppower.h>
 #include <stdint.h>
+#include <stddef.h>
 #include <string.h>
 
 #define WIDTH 256
@@ -34,6 +36,7 @@ void ge_transfer_bench(FILE *f) {
     for(unsigned trial=0;trial<7;trial++) for(unsigned order=0;order<2;order++) {
         unsigned ge=(trial+order)%2;
         for(unsigned i=0;i<WIDTH*HEIGHT;i++) uncached[i]=~pixels[i];
+        __asm__ volatile("sync" ::: "memory");
         int cpu=scePowerGetCpuClockFrequencyInt(),bus=scePowerGetBusClockFrequencyInt();
         uint64_t t=sceKernelGetSystemTimeWide();
         for(unsigned rep=0;rep<REPS;rep++) {
@@ -48,9 +51,7 @@ void ge_transfer_bench(FILE *f) {
             }
         }
         uint64_t us=sceKernelGetSystemTimeWide()-t;
-        if(verify(uncached))
-            fprintf(f,"1,ram_vram_%s,%u,%d,%d,%u,%llu,1\n",ge?"ge":"cpu",trial,cpu,bus,BYTES*REPS,(unsigned long long)us);
-        else fprintf(f,"1,ram_vram_%s_failed,%u,%d,%d,0,0,0\n",ge?"ge":"cpu",trial,cpu,bus);
+        measurement(f,trial,cpu,bus,BYTES*REPS,us,1,verify(uncached),"ram_vram_%s",ge?"ge":"cpu");
     }
     /* Four disjoint 256 KiB destinations occupy the upper 1 MiB of EDRAM.
        Distinct source patterns prevent a final repeated copy masking missing commands. */
@@ -79,13 +80,16 @@ void ge_transfer_bench(FILE *f) {
             int ok=1;
             for(unsigned j=0;j<4;j++) for(unsigned i=0;i<WIDTH*HEIGHT;i++)
                 if(uncached[j*WIDTH*HEIGHT+i]!=batch_pixels[j][i]) ok=0;
-            if(ok) fprintf(f,"1,ge_copy4_%s,%u,%d,%d,%u,%llu,1\n",batched?"batch":"single",trial,cpu,bus,BYTES*REPS,(unsigned long long)us);
-            else fprintf(f,"1,ge_copy4_%s_failed,%u,%d,%d,0,0,0\n",batched?"batch":"single",trial,cpu,bus);
+            measurement(f,trial,cpu,bus,BYTES*REPS,us,1,ok,"ge_copy4_%s",batched?"batch":"single");
         }
     } else fprintf(f,"1,ge_copy4_skipped,0,0,0,0,0,0\n");
     /* Offscreen 256x256 framebuffer. 64 non-overlapping 32x32 sprites. */
     {
         typedef struct { uint32_t color; int16_t x,y,z,pad; } Vertex;
+        typedef char vertex_size_must_be_12[(sizeof(Vertex)==12)?1:-1];
+        typedef char vertex_position_must_be_4[(offsetof(Vertex,x)==4)?1:-1];
+        (void)sizeof(vertex_size_must_be_12);
+        (void)sizeof(vertex_position_must_be_4);
         static Vertex vertices[128] __attribute__((aligned(64)));
         for(unsigned j=0;j<64;j++) {
             uint32_t color=0xff000000u | ((j*123457u+1u)&0xffffffu);
@@ -131,8 +135,7 @@ void ge_transfer_bench(FILE *f) {
             int ok=1;
             for(unsigned y=0;y<HEIGHT;y++) for(unsigned x=0;x<WIDTH;x++)
                 if((uncached[y*WIDTH+x]&0xffffffu)!=(vertices[2*((y/32)*8+x/32)].color&0xffffffu)) ok=0;
-            if(ok) fprintf(f,"1,ge_sprites_%s,%u,%d,%d,2048,%llu,1\n",batched?"batch":"single",trial,cpu,bus,(unsigned long long)us);
-            else fprintf(f,"1,ge_sprites_%s_failed,%u,%d,%d,0,0,0\n",batched?"batch":"single",trial,cpu,bus);
+            measurement(f,trial,cpu,bus,2048,us,1,ok,"ge_sprites_%s",batched?"batch":"single");
         }
     }
     /* Same GE transfer and dependent integer workload in both modes.
@@ -157,9 +160,7 @@ void ge_transfer_bench(FILE *f) {
                 if(overlap) sceGuSync(0,0);
             }
             uint64_t us=sceKernelGetSystemTimeWide()-t;
-            if(sum==expected && verify(uncached))
-                fprintf(f,"1,ge_cpu_%s,%u,%d,%d,%u,%llu,%u\n",overlap?"overlap":"serial",trial,cpu,bus,REPS,(unsigned long long)us,(unsigned)sum);
-            else fprintf(f,"1,ge_cpu_%s_failed,%u,%d,%d,0,0,0\n",overlap?"overlap":"serial",trial,cpu,bus);
+            measurement(f,trial,cpu,bus,REPS,us,sum,sum==expected && verify(uncached),"ge_cpu_%s",overlap?"overlap":"serial");
         }
     }
     sceGuTerm();
