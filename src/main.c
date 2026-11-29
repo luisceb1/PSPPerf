@@ -13,7 +13,7 @@
 #include "pcm.h"
 #include "audio_output.h"
 #include "ge_transfer.h"
-PSP_MODULE_INFO("PSPPerf", 0, 0, 1);
+PSP_MODULE_INFO("PSPPerf", 0, 0, 6);
 PSP_MAIN_THREAD_ATTR(PSP_THREAD_ATTR_USER | PSP_THREAD_ATTR_VFPU);
 #define N (1024*1024)
 static unsigned char src[N] __attribute__((aligned(64)));
@@ -26,6 +26,7 @@ static int exit_callback(int a, int b, void *p) { (void)a; (void)b; (void)p; sce
 static int callback_thread(SceSize a, void *p) { (void)a; (void)p; int cb=sceKernelCreateCallback("Exit",exit_callback,0); if(cb>=0) sceKernelRegisterExitCallback(cb); sceKernelSleepThreadCB(); return 0; }
 int main(void) {
     pspDebugScreenInit();
+    pspDebugScreenPrintf("PSPPerf 0.6 RC1 - experimental\n");
     int th=sceKernelCreateThread("callbacks",callback_thread,0x11,0x1000,0,0);
     if(th>=0) sceKernelStartThread(th,0,0);
     sceCtrlSetSamplingCycle(0); sceCtrlSetSamplingMode(PSP_CTRL_MODE_DIGITAL);
