@@ -11,3 +11,5 @@ local-builds/
 sessions/
 PSPPERF.BIN
 multi-report.json
+accel/build-host/
+accel/build-psp/
