@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include "bench.h"
+#include "storage.h"
 PSP_MODULE_INFO("PSPPerf", 0, 0, 1);
 PSP_MAIN_THREAD_ATTR(PSP_THREAD_ATTR_USER);
 #define N (1024*1024)
@@ -47,6 +48,24 @@ int main(void) {
         }
         pspDebugScreenPrintf("Cache %u KiB complete\n",bytes/1024);
     }
+    FILE *input=fopen("PSPPERF.BIN","rb");
+    if(input && fseek(input,0,SEEK_END)==0 && ftell(input)>= (long)STORAGE_MIN_BYTES) {
+        const unsigned blocks[]={2048,4096,32768,131072};
+        for(unsigned b=0;b<sizeof blocks/sizeof blocks[0];b++) {
+            unsigned block=blocks[b], reads=1048576/block;
+            for(unsigned trial=0;trial<7;trial++) for(int random=0;random<2;random++) {
+                int cpu=scePowerGetCpuClockFrequencyInt(), bus=scePowerGetBusClockFrequencyInt();
+                uint32_t sum=0;
+                uint64_t t=sceKernelGetSystemTimeWide();
+                int rc=storage_read(input,dst,block,reads,random,&sum);
+                uint64_t us=sceKernelGetSystemTimeWide()-t;
+                if(rc==0) fprintf(f,"1,storage_%s_%uB,%u,%d,%d,1048576,%llu,%u\n",random?"random":"seq",block,trial,cpu,bus,(unsigned long long)us,(unsigned)sum);
+                else pspDebugScreenPrintf("Storage read failed: %u/%u/%d\n",block,trial,random);
+            }
+        }
+        pspDebugScreenPrintf("Storage sweep complete\n");
+    } else pspDebugScreenPrintf("Storage skipped: need PSPPERF.BIN >=16 MiB\n");
+    if(input) fclose(input);
     int error=ferror(f); if(fclose(f)!=0) error=1;
     pspDebugScreenPrintf(error?"CSV write failed\n":"Saved PSPPERF.CSV\n");
 done:
