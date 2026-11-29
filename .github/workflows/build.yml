@@ -38,6 +38,32 @@ jobs:
           find sdk-notices -type f | grep -Ei '/(gcc|newlib|pspsdk|pthread)[^/]*/' | sort
           python3 -m tools.build_manifest --eboot EBOOT.PBP --image "$image" --image-id "$image_id" --compiler-file "$RUNNER_TEMP/psp-compiler.txt" --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" --output build-manifest.json
           cat build-manifest.json
+      - name: Check out exact pthread source
+        uses: actions/checkout@v4
+        with:
+          repository: pspdev/pthread-embedded
+          ref: 97fe4ce006b420894f2bcaeb530d1f1f53111fc2
+          path: .relink-upstream
+          persist-credentials: false
+      - name: Prepare and test object-only relink kit
+        run: |
+          set -euo pipefail
+          sh tools/prepare_relink_kit.sh .relink-upstream relink-kit
+          cp -a relink-kit relink-check
+          image="$(cat build/pspdev-image.txt)"
+          docker run --rm --platform linux/amd64 -v "$PWD:/source" -w /source/relink-check "$image" sh -ec '
+            sha256sum -c objects.sha256
+            tar -xzf pthread-source.tar.gz
+            make -C pthread-embedded/platform/psp
+            make PSPPERF_PTHREAD_DIR=/source/relink-check/pthread-embedded/platform/psp
+            sha256sum -c objects.sha256
+            test -s EBOOT.PBP
+            grep -F "/source/relink-check/pthread-embedded/platform/psp/libpthread.a(" PSPPerf.map > /tmp/pthread-members.txt
+            head -n 10 /tmp/pthread-members.txt
+          '
+          cp relink-check/PSPPerf.map relink-kit/relinked.map
+          sha256sum relink-check/EBOOT.PBP relink-check/pthread-embedded/platform/psp/libpthread.a > relink-kit/relink-evidence.txt
+          cat relink-kit/relink-evidence.txt
       - uses: actions/upload-artifact@v4
         with:
           name: PSPPerf-build-evidence
@@ -47,4 +73,5 @@ jobs:
             LICENSE
             docs/THIRD_PARTY.md
             sdk-notices/
+            relink-kit/
           if-no-files-found: error
