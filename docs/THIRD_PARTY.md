@@ -23,6 +23,16 @@ PSX-P Revival remains a separate project. Its [README](https://github.com/luisce
 
 The workflow now collects the SDK installation's own build.txt and license directories from the pinned container, generates PSPPerf.map, and includes these with LICENSE, this document, EBOOT and build-manifest.json in the CI artifact. Installed notices can include unrelated components: presence does not prove linkage. Link map records archive member selection; review the exact source revisions, per-file exceptions, compiler runtime terms and any required notices/source offer before publishing a stable or experimental release binary. Do not infer that the SDK digest alone resolves licensing.
 
+## Exact pinned-image revisions observed in CI #181
+
+The [successful CI run](https://github.com/luisceb1/PSPPerf/actions/runs/46269809486) reports:
+
+- PSPSDK: [6ef2b21dc440ef8d4125f000301faaa2a470975e](https://github.com/pspdev/pspsdk/tree/6ef2b21dc440ef8d4125f000301faaa2a470975e)
+- Newlib: [09d1adaf18bdac953fc401deb3c04e41ae9ee510](https://github.com/pspdev/newlib/tree/09d1adaf18bdac953fc401deb3c04e41ae9ee510)
+- GCC: [1a33997924916ff5a6f61b64179ff9c8921f46c6](https://github.com/pspdev/gcc/tree/1a33997924916ff5a6f61b64179ff9c8921f46c6)
+
+The complete SDK build inventory is retained in the artifact. These are recorded by the SDK installation, not independently rebuilt from source.
+
 ## Future Media Engine candidates (not linked or vendored)
 
 - libpspme: upstream [MIT license](https://github.com/pspdev/libpspme/blob/master/LICENSE) observed; pin a revision and inspect transitive obligations before import.
