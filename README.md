@@ -60,3 +60,11 @@ Alternate reference and tiled CPU mixer for each trial, identical inputs and out
 
 ## CSV analysis
 Run `python3 tools/analyze.py PSPPERF.CSV --output report.json` on a PC. The analyzer accepts one 0.5 session, checks schema and duplicate trials, reports missing/failed/skipped measurements, groups by clock and work units, and computes median, MAD and range. Paired ratios require seven matching trials, matching clocks, workload and stable equal checksums. Ratios above 1 favor the candidate. A single session is descriptive only; retain raw files and metadata, repeat three physical sessions before conclusions. Missing unrelated tests are reported separately; any malformed/failed row conservatively suppresses paired ratios. No automatic hardware provenance verification.
+
+## Session archive
+Run from repository root (Python 3):
+
+```sh
+python3 -m tools.archive_session PSPPERF.CSV EBOOT.PBP --environment hardware --model "PSP Go" --firmware "6.61 ARK-5" --storage internal --power battery --commit FULL_GIT_SHA --sdk-digest sha256:IMAGE_DIGEST
+```
+Replace placeholders with actual build provenance. Archive immediately after each run; the device CSV is overwritten on subsequent launches. Each archive has a unique ID and preserves raw CSV, exact supplied EBOOT, JSON analysis and SHA-256 manifest. Hardware and emulator archives are separated. Metadata is operator-declared; hashes identify files but do not prove execution on hardware or build origin. Do not invent a digest if unavailable. The archive timestamp records collection on the PC, not execution on PSP. Keep archives outside version control unless deliberately publishing reviewed results.
