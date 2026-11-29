@@ -1,0 +1,42 @@
+#include <pspkernel.h>
+#include <pspdebug.h>
+#include <pspctrl.h>
+#include <psppower.h>
+#include <stdint.h>
+#include <stdio.h>
+#include "bench.h"
+PSP_MODULE_INFO("PSPPerf", 0, 0, 1);
+PSP_MAIN_THREAD_ATTR(PSP_THREAD_ATTR_USER);
+#define N (1024*1024)
+static unsigned char src[N] __attribute__((aligned(64)));
+static unsigned char dst[N] __attribute__((aligned(64)));
+static int exit_callback(int a, int b, void *p) { (void)a; (void)b; (void)p; sceKernelExitGame(); return 0; }
+static int callback_thread(SceSize a, void *p) { (void)a; (void)p; int cb=sceKernelCreateCallback("Exit",exit_callback,0); if(cb>=0) sceKernelRegisterExitCallback(cb); sceKernelSleepThreadCB(); return 0; }
+int main(void) {
+    pspDebugScreenInit();
+    int th=sceKernelCreateThread("callbacks",callback_thread,0x11,0x1000,0,0);
+    if(th>=0) sceKernelStartThread(th,0,0);
+    sceCtrlSetSamplingCycle(0); sceCtrlSetSamplingMode(PSP_CTRL_MODE_DIGITAL);
+    FILE *f=fopen("PSPPERF.CSV","w");
+    if(!f) { pspDebugScreenPrintf("Cannot open PSPPERF.CSV\n"); goto done; }
+    fprintf(f,"schema,test,trial,cpu_mhz,bus_mhz,work_units,elapsed_us,checksum\n");
+    for(unsigned i=0;i<N;i++) src[i]=(unsigned char)i;
+    (void)bench_integer(1,100000); (void)bench_copy(dst,src,N,4);
+    for(unsigned trial=0;trial<7;trial++) {
+        int cpu=scePowerGetCpuClockFrequencyInt(), bus=scePowerGetBusClockFrequencyInt();
+        uint64_t t=sceKernelGetSystemTimeWide();
+        uint32_t sum=bench_integer(1,2000000);
+        uint64_t us=sceKernelGetSystemTimeWide()-t;
+        fprintf(f,"1,integer_xorshift,%u,%d,%d,2000000,%llu,%u\n",trial,cpu,bus,(unsigned long long)us,(unsigned)sum);
+        cpu=scePowerGetCpuClockFrequencyInt(); bus=scePowerGetBusClockFrequencyInt();
+        t=sceKernelGetSystemTimeWide(); sum=bench_copy(dst,src,N,32); us=sceKernelGetSystemTimeWide()-t;
+        fprintf(f,"1,memcpy_1m,%u,%d,%d,33554432,%llu,%u\n",trial,cpu,bus,(unsigned long long)us,(unsigned)sum);
+        pspDebugScreenPrintf("Trial %u/7 complete\n",trial+1);
+    }
+    int error=ferror(f); if(fclose(f)!=0) error=1;
+    pspDebugScreenPrintf(error?"CSV write failed\n":"Saved PSPPERF.CSV\n");
+done:
+    pspDebugScreenPrintf("Press CROSS to exit\n");
+    for(;;) { SceCtrlData pad; sceCtrlReadBufferPositive(&pad,1); if(pad.Buttons&PSP_CTRL_CROSS) break; sceKernelDelayThread(20000); }
+    sceKernelExitGame(); return 0;
+}
