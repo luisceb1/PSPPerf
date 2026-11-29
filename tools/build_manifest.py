@@ -37,10 +37,16 @@ def main():
     p.add_argument("--image", required=True)
     p.add_argument("--image-id", required=True)
     p.add_argument("--compiler-file", required=True)
-    p.add_argument("--run-url", required=True)
-    p.add_argument("--run-attempt", required=True)
+    p.add_argument("--local", action="store_true", help="local build, no CI run claimed")
+    p.add_argument("--run-url")
+    p.add_argument("--run-attempt")
     p.add_argument("--output", required=True)
     a = p.parse_args()
+    if a.local:
+        if a.run_url is not None or a.run_attempt is not None:
+            p.error("local build cannot claim CI run metadata")
+    elif not a.run_url or not a.run_attempt:
+        p.error("CI build requires run URL and attempt")
     # Untracked outputs are expected, tracked source modifications are not.
     if git("status", "--porcelain", "--untracked-files=no"):
         raise ValueError("tracked source changed during build")
@@ -49,6 +55,7 @@ def main():
                     tree=git("rev-parse", "HEAD^{tree}"), sdk_image=a.image,
                     image_id=a.image_id, platform="linux/amd64",
                     compiler=Path(a.compiler_file).read_text().strip(),
+                    origin="local" if a.local else "ci",
                     run_url=a.run_url, run_attempt=a.run_attempt,
                     eboot_sha256=hashlib.sha256(binary).hexdigest(),
                     eboot_bytes=len(binary))
