@@ -9,4 +9,8 @@ int vector_equal(const float *a,const float *b,size_t n);
    Output has n floats and must not overlap inputs. */
 void vector_dot_scalar(float *out,const float *a,const float *b,size_t n);
 void vector_dot_vfpu(float *out,const float *a,const float *b,size_t n);
+/* Row-major 4x4 matrix, n input vectors of four floats.
+   VFPU matrix/input/output 16-byte aligned; no overlapping arrays. */
+void transform4_scalar(float *out,const float *m,const float *v,size_t n);
+void transform4_vfpu(float *out,const float *m,const float *v,size_t n);
 #endif

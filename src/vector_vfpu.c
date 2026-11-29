@@ -20,3 +20,24 @@ void vector_dot_vfpu(float *out,const float *a,const float *b,size_t n) {
             : : "r"(a),"r"(b),"r"(out+i) : "memory");
     }
 }
+
+void transform4_vfpu(float *out,const float *m,const float *v,size_t n) {
+    /* Keep four matrix rows in VFPU registers for the entire batch.
+       No external calls or compiler-generated VFPU operations in this loop. */
+    __asm__ volatile(
+        "lv.q C000, 0(%0)\n\t"
+        "lv.q C010, 16(%0)\n\t"
+        "lv.q C020, 32(%0)\n\t"
+        "lv.q C030, 48(%0)\n\t"
+        : : "r"(m) : "memory");
+    for(size_t i=0;i<n;i++,v+=4,out+=4) {
+        __asm__ volatile(
+            "lv.q C100, 0(%0)\n\t"
+            "vdot.q S110, C000, C100\n\t"
+            "vdot.q S111, C010, C100\n\t"
+            "vdot.q S112, C020, C100\n\t"
+            "vdot.q S113, C030, C100\n\t"
+            "sv.q C110, 0(%1)\n\t"
+            : : "r"(v),"r"(out) : "memory");
+    }
+}

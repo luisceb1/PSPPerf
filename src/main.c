@@ -103,6 +103,25 @@ int main(void) {
             else pspDebugScreenPrintf("Dot product mismatch\n");
         }
     } else pspDebugScreenPrintf("VFPU dot validation failed; skipped\n");
+    static const float matrix[16] __attribute__((aligned(16)))={
+        2,1,0,3, 0,-1,2,4, 1,0,1,-2, 0,0,0,1
+    };
+    transform4_scalar(vc,matrix,va,VN/4);
+    transform4_vfpu(vd,matrix,va,VN/4);
+    if(vector_equal(vc,vd,VN)) {
+        for(unsigned trial=0;trial<7;trial++) for(unsigned order=0;order<2;order++) {
+            unsigned vfpu=(trial+order)%2;
+            int cpu=scePowerGetCpuClockFrequencyInt(), bus=scePowerGetBusClockFrequencyInt();
+            uint64_t t=sceKernelGetSystemTimeWide();
+            for(unsigned rep=0;rep<1024;rep++) {
+                if(vfpu) transform4_vfpu(vd,matrix,va,VN/4);
+                else transform4_scalar(vd,matrix,va,VN/4);
+            }
+            uint64_t us=sceKernelGetSystemTimeWide()-t;
+            if(vector_equal(vc,vd,VN)) fprintf(f,"1,transform4_%s,%u,%d,%d,262144,%llu,1\n",vfpu?"vfpu":"scalar",trial,cpu,bus,(unsigned long long)us);
+            else pspDebugScreenPrintf("Transform mismatch\n");
+        }
+    } else pspDebugScreenPrintf("VFPU transform validation failed; skipped\n");
     int error=ferror(f); if(fclose(f)!=0) error=1;
     pspDebugScreenPrintf(error?"CSV write failed\n":"Saved PSPPERF.CSV\n");
 done:
