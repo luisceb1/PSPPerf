@@ -40,9 +40,8 @@ jobs:
           cat build-manifest.json
       - uses: actions/upload-artifact@v4
         with:
-          name: PSPPerf
+          name: PSPPerf-build-evidence
           path: |
-            EBOOT.PBP
             build-manifest.json
             PSPPerf.map
             LICENSE
