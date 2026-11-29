@@ -106,6 +106,10 @@ def aggregate(root):
     output=[]
     for key, members in sorted(groups.items(),key=lambda item:repr(item[0])):
         configuration=dict(zip(GROUP_FIELDS,key))
+        storage_signatures = {tuple((t["test"],t["checksum"]) for t in s["report"]["summaries"] if t["test"].startswith("storage_")) for s in members}
+        if len(storage_signatures)>1:
+            excluded.extend(dict(session_id=s["session_id"],reason="storage checksums disagree within declared configuration") for s in members)
+            continue
         timings=defaultdict(list)
         comparisons=defaultdict(list)
         for s in members:
