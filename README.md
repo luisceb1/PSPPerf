@@ -2,17 +2,17 @@
 Independent PSP performance toolkit for reproducible measurements. No hardware results yet.
 
 ## License
-PSPPerf original source is MIT; see [LICENSE](LICENSE) and the [third-party inventory](docs/THIRD_PARTY.md). CI artifacts include the link map and notices from the pinned SDK installation; final release clearance requires reviewing exact linked members and source notices. PSPPerf remains independent of PSX-P Revival.
+PSPPerf original source is MIT; see [LICENSE](LICENSE) and the [third-party inventory](docs/THIRD_PARTY.md). CI evidence artifacts include the link map and notices from the pinned SDK installation. Binary upload is suspended pending review of the statically linked pthread-embedded runtime and other applicable notices. PSPPerf remains independent of PSX-P Revival.
 
 ## Build
-Use PSPSDK (`make`) or the build workflow, which runs host correctness tests and uploads EBOOT.PBP plus build-manifest.json. The CI SDK image is pinned in `build/pspdev-image.txt` to the digest observed in successful build #139 ([run](https://github.com/luisceb1/PSPPerf/actions/runs/46265876178)). The CI uses linux/amd64. For a matching local Docker build from a clean checkout (Bash/WSL):
+Use PSPSDK (`make`) or the build workflow, which runs host correctness tests and builds and hashes EBOOT.PBP and uploads build evidence plus build-manifest.json (binary upload suspended pending third-party static-link review). The CI SDK image is pinned in `build/pspdev-image.txt` to the digest observed in successful build #139 ([run](https://github.com/luisceb1/PSPPerf/actions/runs/46265876178)). The CI uses linux/amd64. For a matching local Docker build from a clean checkout (Bash/WSL):
 
 ```sh
 image="$(cat build/pspdev-image.txt)"
 docker run --rm --platform linux/amd64 -v "$PWD:/source" -w /source "$image" make
 ```
 
-The CI manifest records the actual checked-out commit and tree (PR test merges differ from main commits), SDK image digest and image ID, compiler version, run URL/attempt, and exact EBOOT SHA-256 and size. This is unsigned build evidence, not an independent attestation or a claim of byte-for-byte reproducibility. Prefer artifacts from main for physical experiments.
+The CI manifest records the actual checked-out commit and tree (PR test merges differ from main commits), SDK image digest and image ID, compiler version, run URL/attempt, and exact EBOOT SHA-256 and size. This is unsigned build evidence, not an independent attestation or a claim of byte-for-byte reproducibility. Build locally from a clean main checkout for personal hardware experiments while binary distribution is on hold.
 
 ## Run
 Copy EBOOT.PBP to PSP/GAME/PSPPerf/ on internal or external storage. Launch from XMB. Wait for seven trials; press CROSS to exit. Retrieve PSPPERF.CSV from the application working directory. Running again overwrites the previous CSV: copy it first. No clock changes, kernel patches or raw storage writes are performed.
