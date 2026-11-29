@@ -8,6 +8,7 @@
 #include "storage.h"
 #include "vector.h"
 #include "fixed.h"
+#include "ge_transfer.h"
 PSP_MODULE_INFO("PSPPerf", 0, 0, 1);
 PSP_MAIN_THREAD_ATTR(PSP_THREAD_ATTR_USER | PSP_THREAD_ATTR_VFPU);
 #define N (1024*1024)
@@ -136,6 +137,9 @@ int main(void) {
         for(unsigned i=0;i<768;i++) sum+=(uint16_t)fo[i];
         fprintf(f,"1,fixed_q12_transform3,%u,%d,%d,262144,%llu,%u\n",trial,cpu,bus,(unsigned long long)us,(unsigned)sum);
     }
+    pspDebugScreenPrintf("Starting final GE transfer benchmark\n");
+    ge_transfer_bench(f);
+    pspDebugScreenInit();
     int error=ferror(f); if(fclose(f)!=0) error=1;
     pspDebugScreenPrintf(error?"CSV write failed\n":"Saved PSPPERF.CSV\n");
 done:
