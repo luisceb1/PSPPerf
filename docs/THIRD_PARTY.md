@@ -39,6 +39,12 @@ The complete SDK build inventory is retained in the artifact. These are recorded
 
 CI builds and hashes EBOOT but uploads diagnostics only until these obligations are resolved. Local builds remain available for personal hardware testing. Prior CI artifacts predate this gate; no claim of clearance is made for them.
 
+## pthread corresponding source and relinking
+
+CI #189 records [pthread-embedded 97fe4ce006b420894f2bcaeb530d1f1f53111fc2](https://github.com/pspdev/pthread-embedded/tree/97fe4ce006b420894f2bcaeb530d1f1f53111fc2). The [README at that revision](https://github.com/pspdev/pthread-embedded/blob/97fe4ce006b420894f2bcaeb530d1f1f53111fc2/README.md) explicitly states the whole library is LGPLv2 or later, with MIT licensing for Vita-specific patches. Its PSP Makefile builds libpthread.a. GCC's PSP target LIB_SPEC injects pthread and pthreadglue automatically. Merely removing explicit -lpthread from an application Makefile is therefore not sufficient.
+
+The [relink kit](RELINK.md) contains exact project and pthread sources, original application object files with hashes and a Makefile accepting a replacement archive search path. CI tests relinking without modifying the pinned SDK or recompiling the application objects, and checks the replacement archive in the map. This addresses the technical relinking gate, not blanket legal clearance of the complete binary. Public EBOOT upload remains disabled.
+
 ## Future Media Engine candidates (not linked or vendored)
 
 - libpspme: upstream [MIT license](https://github.com/pspdev/libpspme/blob/master/LICENSE) observed; pin a revision and inspect transitive obligations before import.
