@@ -13,6 +13,8 @@ jobs:
       - run: cc -std=gnu99 -O2 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -Isrc src/pcm.c tests/test_pcm.c -o /tmp/test-pcm && /tmp/test-pcm
       - run: cc -std=gnu99 -O2 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -Isrc src/audio_timing.c tests/test_audio_timing.c -o /tmp/test-audio && /tmp/test-audio
       - run: cc -std=gnu99 -O2 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -Isrc src/bench.c src/fixed.c src/pcm.c tests/test_measurement_fixtures.c -o /tmp/test-fixtures && /tmp/test-fixtures
+      - run: make -C accel
+      - run: cc -std=c99 -O2 -Wall -Wextra -Werror -fsanitize=undefined,address -fno-sanitize-recover=all -Iaccel/include accel/src/pixels.c tests/test_accel_pixels.c -o /tmp/test-pixels && /tmp/test-pixels
       - run: python3 -m unittest discover -s tests -p test_analysis.py
       - run: python3 -m unittest discover -s tests -p test_archive_session.py
       - run: python3 -m unittest discover -s tests -p test_build_manifest.py
@@ -38,6 +40,12 @@ jobs:
           find sdk-notices -type f | grep -Ei '/(gcc|newlib|pspsdk|pthread)[^/]*/' | sort
           python3 -m tools.build_manifest --eboot EBOOT.PBP --image "$image" --image-id "$image_id" --compiler-file "$RUNNER_TEMP/psp-compiler.txt" --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" --output build-manifest.json
           cat build-manifest.json
+      - name: Cross-compile independent acceleration library
+        run: |
+          set -euo pipefail
+          image="$(cat build/pspdev-image.txt)"
+          docker run --rm --platform linux/amd64 -v "$PWD:/source" -w /source "$image" make -C accel BUILD_DIR=build-psp CC=psp-gcc AR=psp-gcc-ar CFLAGS="-O2 -G0 -Wall -Wextra -Werror -std=c99"
+          test -s accel/build-psp/libpspperf_accel.a
       - name: Exercise clean local build and storage fixture
         run: |
           set -euo pipefail
