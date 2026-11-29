@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""Analyze one PSPPerf 0.5 CSV session. No third-party dependencies."""
+import argparse
+import csv
+import json
+import statistics
+from collections import defaultdict
+
+FIELDS = ["schema","test","trial","cpu_mhz","bus_mhz","work_units","elapsed_us","checksum"]
+PAIRS = [(f"{x}_scalar",f"{x}_vfpu") for x in ("vector_add","vector_dot4","transform4")]
+PAIRS += [("ram_vram_cpu","ram_vram_ge"),("ge_copy4_single","ge_copy4_batch"),
+          ("ge_sprites_single","ge_sprites_batch"),("ge_cpu_serial","ge_cpu_overlap")]
+PAIRS += [(f"pcm_mix_{n}voices_reference",f"pcm_mix_{n}voices_tiled") for n in (1,8,24)]
+REQUIRED = {"integer_xorshift","memcpy_1m","fixed_q12_transform3"}
+REQUIRED |= {f"chase_{2**i}B" for i in range(10,21)}
+REQUIRED |= {x for pair in PAIRS for x in pair}
+OPTIONAL = {f"storage_{mode}_{n}B" for mode in ("seq","random") for n in (2048,4096,32768,131072)}
+
+def analyze(stream):
+    reader = csv.DictReader(stream)
+    if reader.fieldnames != FIELDS:
+        raise ValueError("unexpected CSV header")
+    rows, issues, skipped = {}, [], []
+    invalid = set()
+    for line, row in enumerate(reader, 2):
+        try:
+            if None in row or any(row[k] is None for k in FIELDS):
+                raise ValueError("wrong number of fields")
+            name = row["test"]
+            schema, trial, cpu, bus, work, us, checksum = (int(row[k]) for k in FIELDS if k != "test")
+            if schema != 1 or not name or not 0 <= trial < 7 or not 0 <= checksum <= 0xffffffff:
+                raise ValueError("invalid schema, trial or checksum")
+            if name.endswith("_skipped"):
+                skipped.append(name)
+                continue
+            if name.endswith("_failed"):
+                invalid.add((name[:-7],trial))
+                issues.append(f"{name} trial {trial}")
+                continue
+            if min(cpu,bus,work,us) <= 0:
+                raise ValueError("nonpositive clock, workload or duration")
+            key = (name,trial)
+            if key in rows:
+                invalid.add(key)
+                raise ValueError("duplicate test/trial")
+            rows[key] = (cpu,bus,work,us,checksum)
+        except (ValueError,TypeError) as e:
+            issues.append(f"line {line}: {e}")
+    for key in invalid:
+        rows.pop(key,None)
+    names = {name for name,_ in rows}
+    groups = defaultdict(list)
+    for (name,trial),(cpu,bus,work,us,checksum) in rows.items():
+        groups[name,cpu,bus,work].append((trial,us,checksum))
+    summaries = []
+    for (name,cpu,bus,work),samples in sorted(groups.items()):
+        durations = [s[1] for s in samples]
+        median = statistics.median(durations)
+        stable = len({s[2] for s in samples}) == 1
+        if not stable:
+            issues.append(f"{name}: inconsistent checksums")
+        summaries.append(dict(test=name,cpu_mhz=cpu,bus_mhz=bus,work_units=work,n=len(samples),
+            median_us=median,mad_us=statistics.median(abs(x-median) for x in durations),
+            min_us=min(durations),max_us=max(durations),checksum_stable=stable))
+    expected = REQUIRED | (OPTIONAL if names & OPTIONAL else set())
+    missing = {name:[i for i in range(7) if (name,i) not in rows] for name in sorted(expected)}
+    missing = {k:v for k,v in missing.items() if v}
+    comparisons = []
+    for baseline,candidate in PAIRS:
+        ratios, reasons = [], []
+        clocks = set()
+        checksums = set()
+        for i in range(7):
+            a,b = rows.get((baseline,i)),rows.get((candidate,i))
+            if a is None or b is None:
+                reasons.append(f"trial {i}: missing")
+                continue
+            if a[:3] != b[:3] or a[4] != b[4]:
+                reasons.append(f"trial {i}: clock/work/checksum mismatch")
+                continue
+            clocks.add(a[:3])
+            checksums.add(a[4])
+            ratios.append(a[3]/b[3])
+        if len(clocks)>1 or len(checksums)>1:
+            reasons.append("configuration or checksum changed across trials")
+        complete = len(ratios)==7 and not reasons and not issues
+        comparisons.append(dict(baseline=baseline,candidate=candidate,matched=len(ratios),
+            median_ratio=statistics.median(ratios) if complete else None,
+            min_ratio=min(ratios) if complete else None,max_ratio=max(ratios) if complete else None,
+            complete=complete,reasons=reasons))
+    return dict(summaries=summaries,comparisons=comparisons,missing=missing,issues=issues,skipped=skipped,
+                caveat="Single session, provenance not verified; ratios are descriptive, not proof of hardware speedup.")
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("csv")
+    parser.add_argument("--output",help="write JSON report instead of stdout")
+    args=parser.parse_args()
+    with open(args.csv,encoding="utf-8-sig",newline="") as stream:
+        result=analyze(stream)
+    report=json.dumps(result,indent=2,allow_nan=False)
+    if args.output:
+        with open(args.output,"w",encoding="utf-8") as out:
+            out.write(report+"\n")
+    else:
+        print(report)
+if __name__=="__main__":
+    main()
