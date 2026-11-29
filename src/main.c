@@ -13,8 +13,10 @@
 #include "pcm.h"
 #include "audio_output.h"
 #include "ge_transfer.h"
+#ifndef PSPPERF_SUITE_ONLY
 PSP_MODULE_INFO("PSPPerf", 0, 0, 6);
 PSP_MAIN_THREAD_ATTR(PSP_THREAD_ATTR_USER | PSP_THREAD_ATTR_VFPU);
+#endif
 #define N (1024*1024)
 static unsigned char src[N] __attribute__((aligned(64)));
 static unsigned char dst[N] __attribute__((aligned(64)));
@@ -22,16 +24,11 @@ static uint32_t ring[N/sizeof(uint32_t)] __attribute__((aligned(64)));
 #define VN 1024
 static float va[VN] __attribute__((aligned(16))), vb[VN] __attribute__((aligned(16)));
 static float vc[VN] __attribute__((aligned(16))), vd[VN] __attribute__((aligned(16)));
-static int exit_callback(int a, int b, void *p) { (void)a; (void)b; (void)p; sceKernelExitGame(); return 0; }
-static int callback_thread(SceSize a, void *p) { (void)a; (void)p; int cb=sceKernelCreateCallback("Exit",exit_callback,0); if(cb>=0) sceKernelRegisterExitCallback(cb); sceKernelSleepThreadCB(); return 0; }
-int main(void) {
+int baseline_suite_run(void) {
     pspDebugScreenInit();
     pspDebugScreenPrintf("PSPPerf 0.6 RC1 - experimental\n");
-    int th=sceKernelCreateThread("callbacks",callback_thread,0x11,0x1000,0,0);
-    if(th>=0) sceKernelStartThread(th,0,0);
-    sceCtrlSetSamplingCycle(0); sceCtrlSetSamplingMode(PSP_CTRL_MODE_DIGITAL);
     FILE *f=fopen("PSPPERF.CSV","w");
-    if(!f) { pspDebugScreenPrintf("Cannot open PSPPERF.CSV\n"); goto done; }
+    if(!f) { pspDebugScreenPrintf("Cannot open PSPPERF.CSV\n"); return -1; }
     fprintf(f,"schema,test,trial,cpu_mhz,bus_mhz,work_units,elapsed_us,checksum\n");
     for(unsigned i=0;i<N;i++) src[i]=(unsigned char)i;
     (void)bench_integer(1,100000); (void)bench_copy(dst,src,N,4);
@@ -182,8 +179,19 @@ int main(void) {
     pspDebugScreenInit();
     int error=ferror(f); if(fclose(f)!=0) error=1;
     pspDebugScreenPrintf(error?"CSV write failed\n":"Saved PSPPERF.CSV\n");
-done:
+    return error ? -1 : 0;
+}
+
+#ifndef PSPPERF_SUITE_ONLY
+static int exit_callback(int a, int b, void *p) { (void)a; (void)b; (void)p; sceKernelExitGame(); return 0; }
+static int callback_thread(SceSize a, void *p) { (void)a; (void)p; int cb=sceKernelCreateCallback("Exit",exit_callback,0); if(cb>=0) sceKernelRegisterExitCallback(cb); sceKernelSleepThreadCB(); return 0; }
+int main(void) {
+    int th=sceKernelCreateThread("callbacks",callback_thread,0x11,0x1000,0,0);
+    if(th>=0) sceKernelStartThread(th,0,0);
+    sceCtrlSetSamplingCycle(0); sceCtrlSetSamplingMode(PSP_CTRL_MODE_DIGITAL);
+    (void)baseline_suite_run();
     pspDebugScreenPrintf("Press CROSS to exit\n");
     for(;;) { SceCtrlData pad; sceCtrlReadBufferPositive(&pad,1); if(pad.Buttons&PSP_CTRL_CROSS) break; sceKernelDelayThread(20000); }
     sceKernelExitGame(); return 0;
 }
+#endif
