@@ -4,6 +4,7 @@
 #include <psppower.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 #include "bench.h"
 #include "storage.h"
 #include "vector.h"
@@ -139,18 +140,27 @@ int main(void) {
         fprintf(f,"1,fixed_q12_transform3,%u,%d,%d,262144,%llu,%u\n",trial,cpu,bus,(unsigned long long)us,(unsigned)sum);
     }
     {
-        static int16_t samples[PCM_MAX_VOICES*256], left[PCM_MAX_VOICES], right[PCM_MAX_VOICES], mixed[512];
+        static int16_t samples[PCM_MAX_VOICES*256], left[PCM_MAX_VOICES], right[PCM_MAX_VOICES], mixed[512], reference[512];
         for(unsigned i=0;i<PCM_MAX_VOICES*256;i++) samples[i]=(int16_t)((int)(i%1021)-510);
         for(unsigned i=0;i<PCM_MAX_VOICES;i++) { left[i]=8192; right[i]=(i%2)?-4096:4096; }
         for(unsigned voices=1;voices<=24;voices=(voices==1?8:voices==8?24:25)) {
-            for(unsigned trial=0;trial<7;trial++) {
+            pcm_mix(reference,samples,left,right,256,voices);
+            for(unsigned trial=0;trial<7;trial++) for(unsigned order=0;order<2;order++) {
+                unsigned tiled=(trial+order)%2;
+                memset(mixed,0,sizeof mixed);
                 int cpu=scePowerGetCpuClockFrequencyInt(),bus=scePowerGetBusClockFrequencyInt();
                 uint64_t t=sceKernelGetSystemTimeWide();
-                for(unsigned rep=0;rep<256;rep++) pcm_mix(mixed,samples,left,right,256,voices);
+                for(unsigned rep=0;rep<256;rep++) {
+                    if(tiled) pcm_mix_tiled(mixed,samples,left,right,256,voices);
+                    else pcm_mix(mixed,samples,left,right,256,voices);
+                }
                 uint64_t us=sceKernelGetSystemTimeWide()-t;
-                uint32_t sum=2166136261u;
-                for(unsigned i=0;i<512;i++) sum=(sum^(uint16_t)mixed[i])*16777619u;
-                fprintf(f,"1,pcm_mix_%uvoices,%u,%d,%d,65536,%llu,%u\n",voices,trial,cpu,bus,(unsigned long long)us,(unsigned)sum);
+                const char *mode=tiled?"tiled":"reference";
+                if(memcmp(mixed,reference,sizeof mixed)==0) {
+                    uint32_t sum=2166136261u;
+                    for(unsigned i=0;i<512;i++) sum=(sum^(uint16_t)mixed[i])*16777619u;
+                    fprintf(f,"1,pcm_mix_%uvoices_%s,%u,%d,%d,65536,%llu,%u\n",voices,mode,trial,cpu,bus,(unsigned long long)us,(unsigned)sum);
+                } else fprintf(f,"1,pcm_mix_%uvoices_%s_failed,%u,%d,%d,0,0,0\n",voices,mode,trial,cpu,bus);
             }
         }
         pspDebugScreenPrintf("PCM mixer complete\n");
