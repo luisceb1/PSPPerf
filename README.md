@@ -16,6 +16,9 @@ The CI manifest records the actual checked-out commit and tree (PR test merges d
 ## Acceleration research library
 The independent [experimental acceleration library](docs/ACCEL_LIBRARY.md) includes portable reference and packed RGB555/RGBA8888 conversions. It is not linked into the 0.6 RC1 benchmark executable and no speedup is claimed. Host exhaustive tests and separate PSP cross-compilation are the initial gates. Pixel Lab v1 is a separate optional native experiment (profile `pixel-v1`) with 84 rows and six paired comparisons; see the library documentation for build and archive instructions.
 
+## Unified Lab (0.7-dev)
+The [unified experimental launcher](docs/UNIFIED_LAB.md) combines the two suites in one EBOOT with a menu and separate CSVs, without changing the pinned RC1 baseline. Native build and host menu logic are checked in CI; physical behavior remains unverified.
+
 ## Relinking
 See [object-only relink kit](docs/RELINK.md). CI rebuilds the exact pthread source and links the original PSPPerf application objects against the replacement archive. The evidence artifact includes corresponding source and unlinked application objects, not EBOOT.PBP.
 
