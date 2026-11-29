@@ -82,5 +82,57 @@ void ge_transfer_bench(FILE *f) {
             else fprintf(f,"1,ge_copy4_%s_failed,%u,%d,%d,0,0,0\n",batched?"batch":"single",trial,cpu,bus);
         }
     } else fprintf(f,"1,ge_copy4_skipped,0,0,0,0,0,0\n");
+    /* Offscreen 256x256 framebuffer. 64 non-overlapping 32x32 sprites. */
+    {
+        typedef struct { uint32_t color; int16_t x,y,z,pad; } Vertex;
+        static Vertex vertices[128] __attribute__((aligned(64)));
+        for(unsigned j=0;j<64;j++) {
+            uint32_t color=0xff000000u | ((j*123457u+1u)&0xffffffu);
+            int16_t x=(int16_t)((j%8)*32), y=(int16_t)((j/8)*32);
+            vertices[2*j]=(Vertex){color,x,y,0,0};
+            vertices[2*j+1]=(Vertex){color,(int16_t)(x+32),(int16_t)(y+32),0,0};
+        }
+        /* GU color8888 + vertex16 uses 4-byte alignment, 12-byte stride. */
+        sceKernelDcacheWritebackRange(vertices,sizeof vertices);
+        sceGuStart(GU_DIRECT,list);
+        sceGuDrawBuffer(GU_PSM_8888,(void *)(uintptr_t)OFFSET,WIDTH);
+        sceGuOffset(0,0);
+        sceGuViewport(128,128,WIDTH,HEIGHT);
+        sceGuScissor(0,0,WIDTH,HEIGHT);
+        sceGuEnable(GU_SCISSOR_TEST);
+        sceGuDisable(GU_TEXTURE_2D);
+        sceGuDisable(GU_BLEND);
+        sceGuDisable(GU_DEPTH_TEST);
+        sceGuDisable(GU_ALPHA_TEST);
+        sceGuDisable(GU_COLOR_TEST);
+        sceGuDisable(GU_STENCIL_TEST);
+        sceGuDisable(GU_CULL_FACE);
+        sceGuDisable(GU_LIGHTING);
+        sceGuDisable(GU_DITHER);
+        sceGuDisable(GU_FOG);
+        sceGuPixelMask(0);
+        sceGuFinish(); sceGuSync(0,0);
+        const int flags=GU_COLOR_8888|GU_VERTEX_16BIT|GU_TRANSFORM_2D;
+        for(unsigned trial=0;trial<7;trial++) for(unsigned order=0;order<2;order++) {
+            unsigned batched=(trial+order)%2;
+            for(unsigned i=0;i<WIDTH*HEIGHT;i++) uncached[i]=0;
+            __asm__ volatile("sync" ::: "memory");
+            int cpu=scePowerGetCpuClockFrequencyInt(),bus=scePowerGetBusClockFrequencyInt();
+            uint64_t t=sceKernelGetSystemTimeWide();
+            for(unsigned rep=0;rep<32;rep++) {
+                sceGuStart(GU_DIRECT,list);
+                if(batched) sceGuDrawArray(GU_SPRITES,flags,128,0,vertices);
+                else for(unsigned j=0;j<64;j++)
+                    sceGuDrawArray(GU_SPRITES,flags,2,0,&vertices[2*j]);
+                sceGuFinish(); sceGuSync(0,0);
+            }
+            uint64_t us=sceKernelGetSystemTimeWide()-t;
+            int ok=1;
+            for(unsigned y=0;y<HEIGHT;y++) for(unsigned x=0;x<WIDTH;x++)
+                if((uncached[y*WIDTH+x]&0xffffffu)!=(vertices[2*((y/32)*8+x/32)].color&0xffffffu)) ok=0;
+            if(ok) fprintf(f,"1,ge_sprites_%s,%u,%d,%d,2048,%llu,1\n",batched?"batch":"single",trial,cpu,bus,(unsigned long long)us);
+            else fprintf(f,"1,ge_sprites_%s_failed,%u,%d,%d,0,0,0\n",batched?"batch":"single",trial,cpu,bus);
+        }
+    }
     sceGuTerm();
 }
