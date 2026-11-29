@@ -13,6 +13,9 @@ bash tools/build_local.sh local-builds/0.6-rc1
 
 The CI manifest records the actual checked-out commit and tree (PR test merges differ from main commits), SDK image digest and image ID, compiler version, run URL/attempt, and exact EBOOT SHA-256 and size. This is unsigned build evidence, not an independent attestation or a claim of byte-for-byte reproducibility. Build locally from a clean main checkout for personal hardware experiments while binary distribution is on hold. The local script archives tracked Git source into a fresh directory and writes an explicitly local unsigned manifest; it does not claim a CI run.
 
+## Acceleration research library
+The independent [experimental acceleration library](docs/ACCEL_LIBRARY.md) includes portable reference and packed RGB555/RGBA8888 conversions. It is not linked into the 0.6 RC1 benchmark executable and no speedup is claimed. Host exhaustive tests and separate PSP cross-compilation are the initial gates.
+
 ## Relinking
 See [object-only relink kit](docs/RELINK.md). CI rebuilds the exact pthread source and links the original PSPPerf application objects against the replacement archive. The evidence artifact includes corresponding source and unlinked application objects, not EBOOT.PBP.
 

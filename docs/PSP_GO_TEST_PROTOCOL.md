@@ -12,12 +12,11 @@ needed. Work in a fresh checkout; do not reuse a previous EBOOT.
 ```sh
 git clone https://github.com/luisceb1/PSPPerf.git
 cd PSPPerf
-git switch main
-git pull --ff-only
+git checkout --detach 67999e1b9912369ed23145c4e5673675a9d3f77c
 bash tools/build_local.sh local-builds/0.6-rc1
 ```
 
-The directory must not already exist. The script builds only tracked Git
+Use the fixed RC1 commit for the first physical campaign; subsequent research-library work on main is intentionally separate. The directory must not already exist. The script builds only tracked Git
 source in a fresh output directory, pins the SDK image and records the
 compiler, image, commit/tree and EBOOT SHA-256. It retains build.log,
 PSPPerf.map, build-manifest.json and SDK notices. Local builds are explicitly
