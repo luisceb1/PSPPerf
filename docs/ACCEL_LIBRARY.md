@@ -50,13 +50,44 @@ check reference/candidate equality, independent expected results, round trips,
 odd lengths, sentinels and invalid arguments under ASan/UBSan. Native PSP
 cross-compilation is a separate build gate, not execution validation.
 
-## Next experiment
+## Independent Pixel Lab v1 experiment
 
-Keep the 0.6 RC1 physical baseline fixed at 67999e1b9912369ed23145c4e5673675a9d3f77c.
-Develop a distinct pixel experiment with small/large aligned buffers,
-forward/reverse paired timings and exact validation before and after timing;
-record its own profile and provenance. Evaluate the packed candidate on
-hardware before proposing VFPU, lookup table, GE or ME alternatives.
-Do not integrate into PSX-P until bit-exact semantics and repeated physical
-performance are established. No native Media Engine dependency or privilege
-changes are included.
+The original 0.6 RC1 physical baseline stays fixed at
+67999e1b9912369ed23145c4e5673675a9d3f77c. Pixel Lab is a separate EBOOT,
+not linked into that baseline.
+
+From main in a clean checkout (after the initial RC1 smoke test):
+
+```sh
+bash tools/build_local.sh local-builds/pixel-v1 pixels
+```
+
+Copy the resulting EBOOT.PBP to a separate PSP/GAME/PSPPerfPixel/ folder.
+Launch and retrieve PSPPIXEL.CSV after the saved message. Never overwrite
+the baseline EBOOT. No public binary distribution is enabled.
+
+The fixture uses deterministic unsigned 16-bit and 32-bit inputs. Each of
+three sizes (64, 1024, 32768 pixels) is tested in both directions, using
+reference and packed code, seven alternating paired trials per direction.
+Each timed interval converts exactly 1,048,576 pixels; buffers are reused.
+This is CPU conversion throughput including call/loop overhead, not VRAM
+or texture upload throughput. Forward uses opaque alpha, reverse clears
+mask. Both paths are warmed and validated against the exact reference
+outside the timer; a fixed fixture checksum also must match. Only final
+output is checked, not each repeated conversion. Observed clock changes
+or any mismatch yield failed rows. Expected successful count: 84 rows,
+six comparisons.
+
+```sh
+python3 -m tools.archive_session /path/to/PSPPIXEL.CSV local-builds/pixel-v1/EBOOT.PBP \
+  --build-manifest local-builds/pixel-v1/build-manifest.json \
+  --profile pixel-v1 --environment hardware --device-id go-01 \
+  --model "PSP Go" --firmware "6.61 ARK-5 CIPL" --storage internal --power battery
+```
+
+Adapt metadata to actual conditions. No storage fixture. Repeat three
+independent sessions at the same clocks, then run tools.analyze_sessions.
+The profile is distinct from audio-v1; the analyzer rejects other-profile
+rows. No integration into PSX-P until correctness and repeated hardware
+performance are established. Further VFPU, lookup-table, GE or ME variants
+should be motivated by these measurements, not presumed faster.
