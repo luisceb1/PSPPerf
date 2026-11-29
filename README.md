@@ -14,6 +14,9 @@ docker run --rm --platform linux/amd64 -v "$PWD:/source" -w /source "$image" mak
 
 The CI manifest records the actual checked-out commit and tree (PR test merges differ from main commits), SDK image digest and image ID, compiler version, run URL/attempt, and exact EBOOT SHA-256 and size. This is unsigned build evidence, not an independent attestation or a claim of byte-for-byte reproducibility. Build locally from a clean main checkout for personal hardware experiments while binary distribution is on hold.
 
+## Relinking
+See [object-only relink kit](docs/RELINK.md). CI rebuilds the exact pthread source and links the original PSPPerf application objects against the replacement archive. The evidence artifact includes corresponding source and unlinked application objects, not EBOOT.PBP.
+
 ## Run
 Copy EBOOT.PBP to PSP/GAME/PSPPerf/ on internal or external storage. Launch from XMB. Wait for seven trials; press CROSS to exit. Retrieve PSPPERF.CSV from the application working directory. Running again overwrites the previous CSV: copy it first. No clock changes, kernel patches or raw storage writes are performed.
 
