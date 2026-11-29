@@ -2,7 +2,14 @@
 Independent PSP performance toolkit for reproducible measurements. No hardware results yet.
 
 ## Build
-Use PSPSDK (make) or the build workflow, which also runs host correctness tests and uploads EBOOT.PBP. The Docker tag is mutable; pin its digest before collecting comparative datasets.
+Use PSPSDK (`make`) or the build workflow, which runs host correctness tests and uploads EBOOT.PBP plus build-manifest.json. The CI SDK image is pinned in `build/pspdev-image.txt` to the digest observed in successful build #139 ([run](https://github.com/luisceb1/PSPPerf/actions/runs/46265876178)). The CI uses linux/amd64. For a matching local Docker build from a clean checkout (Bash/WSL):
+
+```sh
+image="$(cat build/pspdev-image.txt)"
+docker run --rm --platform linux/amd64 -v "$PWD:/source" -w /source "$image" make
+```
+
+The CI manifest records the actual checked-out commit and tree (PR test merges differ from main commits), SDK image digest and image ID, compiler version, run URL/attempt, and exact EBOOT SHA-256 and size. This is unsigned build evidence, not an independent attestation or a claim of byte-for-byte reproducibility. Prefer artifacts from main for physical experiments.
 
 ## Run
 Copy EBOOT.PBP to PSP/GAME/PSPPerf/ on internal or external storage. Launch from XMB. Wait for seven trials; press CROSS to exit. Retrieve PSPPERF.CSV from the application working directory. Running again overwrites the previous CSV: copy it first. No clock changes, kernel patches or raw storage writes are performed.
@@ -67,7 +74,7 @@ Run from repository root (Python 3):
 ```sh
 python3 -m tools.archive_session PSPPERF.CSV EBOOT.PBP --environment hardware --model "PSP Go" --firmware "6.61 ARK-5" --storage internal --power battery --commit FULL_GIT_SHA --sdk-digest sha256:IMAGE_DIGEST
 ```
-Replace placeholders with actual build provenance. Archive immediately after each run; the device CSV is overwritten on subsequent launches. Each archive has a unique ID and preserves raw CSV, exact supplied EBOOT, JSON analysis and SHA-256 manifest. Hardware and emulator archives are separated. Metadata is operator-declared; hashes identify files but do not prove execution on hardware or build origin. Do not invent a digest if unavailable. The archive timestamp records collection on the PC, not execution on PSP. Keep archives outside version control unless deliberately publishing reviewed results.
+For CI builds, replace the two commit/digest options with `--build-manifest build-manifest.json` to derive them automatically from the accompanying unsigned manifest. The archive checks EBOOT hash and size and rejects contradictory declared commit/digest values; it preserves the original build manifest and its hash. For other builds, replace placeholders with actual build provenance. Archive immediately after each run; the device CSV is overwritten on subsequent launches. Each archive has a unique ID and preserves raw CSV, exact supplied EBOOT, JSON analysis and SHA-256 manifest. Hardware and emulator archives are separated. Metadata is operator-declared; hashes identify files but do not prove execution on hardware or build origin. Do not invent a digest if unavailable. The archive timestamp records collection on the PC, not execution on PSP. Keep archives outside version control unless deliberately publishing reviewed results.
 
 
 ## Audio output timing (experimental)
