@@ -1,4 +1,4 @@
-# PSPPerf 0.4 — experimental prototype
+# PSPPerf 0.5 — experimental prototype
 Independent PSP performance toolkit for reproducible measurements. No hardware results yet.
 
 ## Build
@@ -51,3 +51,6 @@ Draw 64 non-overlapping solid 32x32 sprites into a 256x256 offscreen RGBA8888 fr
 
 ## CPU/GE overlap (experimental)
 Compare identical workloads with CPU integer work after GE synchronization (serial) or between sceGuFinish and sceGuSync (overlap). Each of 32 work units consists of one 256 KiB RAM-to-VRAM copy and 65536 dependent xorshift iterations. Seven alternating paired trials; checksum and final destination verified. The command list and transfer buffers are not modified while work is outstanding. The test measures elapsed wall time, including submission and synchronization; it does not prove that the two processors ran simultaneously. Cache/bus contention and driver behavior can limit or eliminate gains. Native execution is required before drawing conclusions.
+
+## PCM stereo mixing (experimental)
+Portable CPU reference: 1, 8 and 24 mono voices, signed Q15 left/right gains, 64-bit accumulation, floor division and final signed 16-bit saturation. Seven trials per voice count, 256 frames per block and 256 blocks per trial (65536 stereo frames). Deterministic output checksum; host tests cover polarity, rounding, silence and clipping. No actual audio playback, hardware audio latency, ADPCM, interpolation, ADSR, reverb or SPU register emulation. This is a candidate workload for later isolated ME experiments, not native ME execution. Compare against identical workloads and clocks only.
