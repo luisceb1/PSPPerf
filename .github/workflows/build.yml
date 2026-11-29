@@ -14,13 +14,26 @@ jobs:
       - run: cc -std=gnu99 -O2 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -Isrc src/audio_timing.c tests/test_audio_timing.c -o /tmp/test-audio && /tmp/test-audio
       - run: python3 -m unittest discover -s tests -p test_analysis.py
       - run: python3 -m unittest discover -s tests -p test_archive_session.py
+      - run: python3 -m unittest discover -s tests -p test_build_manifest.py
   psp:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: docker run --rm -v "$PWD:/source" -w /source pspdev/pspdev:latest make
+      - name: Build using pinned SDK and record provenance
+        run: |
+          set -euo pipefail
+          image="$(cat build/pspdev-image.txt)"
+          [[ "$image" =~ ^pspdev/pspdev@sha256:[0-9a-f]{64}$ ]]
+          docker pull --platform linux/amd64 "$image"
+          image_id="$(docker image inspect --format '{{.Id}}' "$image")"
+          docker run --rm --platform linux/amd64 "$image" psp-gcc --version > "$RUNNER_TEMP/psp-compiler.txt"
+          docker run --rm --platform linux/amd64 -v "$PWD:/source" -w /source "$image" make
+          python3 -m tools.build_manifest --eboot EBOOT.PBP --image "$image" --image-id "$image_id" --compiler-file "$RUNNER_TEMP/psp-compiler.txt" --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" --output build-manifest.json
+          cat build-manifest.json
       - uses: actions/upload-artifact@v4
         with:
           name: PSPPerf
-          path: EBOOT.PBP
+          path: |
+            EBOOT.PBP
+            build-manifest.json
           if-no-files-found: error
