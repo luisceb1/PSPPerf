@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "bench.h"
+#include "measurement.h"
 #include "storage.h"
 #include "vector.h"
 #include "fixed.h"
@@ -38,10 +39,10 @@ int main(void) {
         uint64_t t=sceKernelGetSystemTimeWide();
         uint32_t sum=bench_integer(1,2000000);
         uint64_t us=sceKernelGetSystemTimeWide()-t;
-        fprintf(f,"1,integer_xorshift,%u,%d,%d,2000000,%llu,%u\n",trial,cpu,bus,(unsigned long long)us,(unsigned)sum);
+        measurement(f,trial,cpu,bus,2000000,us,sum,sum==3781158709u,"integer_xorshift");
         cpu=scePowerGetCpuClockFrequencyInt(); bus=scePowerGetBusClockFrequencyInt();
         t=sceKernelGetSystemTimeWide(); sum=bench_copy(dst,src,N,32); us=sceKernelGetSystemTimeWide()-t;
-        fprintf(f,"1,memcpy_1m,%u,%d,%d,33554432,%llu,%u\n",trial,cpu,bus,(unsigned long long)us,(unsigned)sum);
+        measurement(f,trial,cpu,bus,33554432,us,sum,sum==496 && memcmp(dst,src,N)==0,"memcpy_1m");
         pspDebugScreenPrintf("Trial %u/7 complete\n",trial+1);
     }
     for(unsigned bytes=1024;bytes<=N;bytes*=2) {
@@ -53,7 +54,7 @@ int main(void) {
             uint64_t t=sceKernelGetSystemTimeWide();
             uint32_t sum=bench_chase(ring,start,1048576);
             uint64_t us=sceKernelGetSystemTimeWide()-t;
-            fprintf(f,"1,chase_%uB,%u,%d,%d,1048576,%llu,%u\n",bytes,trial,cpu,bus,(unsigned long long)us,(unsigned)sum);
+            measurement(f,trial,cpu,bus,1048576,us,sum,sum==start,"chase_%uB",bytes);
         }
         pspDebugScreenPrintf("Cache %u KiB complete\n",bytes/1024);
     }
@@ -68,12 +69,12 @@ int main(void) {
                 uint64_t t=sceKernelGetSystemTimeWide();
                 int rc=storage_read(input,dst,block,reads,random,&sum);
                 uint64_t us=sceKernelGetSystemTimeWide()-t;
-                if(rc==0) fprintf(f,"1,storage_%s_%uB,%u,%d,%d,1048576,%llu,%u\n",random?"random":"seq",block,trial,cpu,bus,(unsigned long long)us,(unsigned)sum);
-                else pspDebugScreenPrintf("Storage read failed: %u/%u/%d\n",block,trial,random);
+                measurement(f,trial,cpu,bus,1048576,us,sum,rc==0,"storage_%s_%uB",random?"random":"seq",block);
+                if(rc!=0) pspDebugScreenPrintf("Storage read failed: %u/%u/%d\n",block,trial,random);
             }
         }
         pspDebugScreenPrintf("Storage sweep complete\n");
-    } else pspDebugScreenPrintf("Storage skipped: need PSPPERF.BIN >=16 MiB\n");
+    } else { fprintf(f,"1,storage_skipped,0,0,0,0,0,0\n"); pspDebugScreenPrintf("Storage skipped: need PSPPERF.BIN >=16 MiB\n"); }
     if(input) fclose(input);
     for(unsigned i=0;i<VN;i++) { va[i]=(float)((int)(i%127)-63); vb[i]=(float)((int)(i%31)-15); }
     vector_add_scalar(vc,va,vb,VN);
@@ -88,10 +89,12 @@ int main(void) {
                 else vector_add_scalar(vd,va,vb,VN);
             }
             uint64_t us=sceKernelGetSystemTimeWide()-t;
-            if(vector_equal(vc,vd,VN)) fprintf(f,"1,vector_add_%s,%u,%d,%d,1048576,%llu,1\n",vfpu?"vfpu":"scalar",trial,cpu,bus,(unsigned long long)us);
-            else pspDebugScreenPrintf("Vector mismatch\n");
+            measurement(f,trial,cpu,bus,1048576,us,1,vector_equal(vc,vd,VN),"vector_add_%s",vfpu?"vfpu":"scalar");
         }
-    } else pspDebugScreenPrintf("VFPU validation failed; skipped\n");
+    } else {
+        fprintf(f,"1,vector_add_vfpu_failed,0,0,0,0,0,0\n");
+        pspDebugScreenPrintf("VFPU validation failed; skipped\n");
+    }
     vector_dot_scalar(vc,va,vb,VN/4);
     vector_dot_vfpu(vd,va,vb,VN/4);
     if(vector_equal(vc,vd,VN/4)) {
@@ -104,10 +107,12 @@ int main(void) {
                 else vector_dot_scalar(vd,va,vb,VN/4);
             }
             uint64_t us=sceKernelGetSystemTimeWide()-t;
-            if(vector_equal(vc,vd,VN/4)) fprintf(f,"1,vector_dot4_%s,%u,%d,%d,262144,%llu,1\n",vfpu?"vfpu":"scalar",trial,cpu,bus,(unsigned long long)us);
-            else pspDebugScreenPrintf("Dot product mismatch\n");
+            measurement(f,trial,cpu,bus,262144,us,1,vector_equal(vc,vd,VN/4),"vector_dot4_%s",vfpu?"vfpu":"scalar");
         }
-    } else pspDebugScreenPrintf("VFPU dot validation failed; skipped\n");
+    } else {
+        fprintf(f,"1,vector_dot4_vfpu_failed,0,0,0,0,0,0\n");
+        pspDebugScreenPrintf("VFPU dot validation failed; skipped\n");
+    }
     static const float matrix[16] __attribute__((aligned(16)))={
         2,1,0,3, 0,-1,2,4, 1,0,1,-2, 0,0,0,1
     };
@@ -123,10 +128,12 @@ int main(void) {
                 else transform4_scalar(vd,matrix,va,VN/4);
             }
             uint64_t us=sceKernelGetSystemTimeWide()-t;
-            if(vector_equal(vc,vd,VN)) fprintf(f,"1,transform4_%s,%u,%d,%d,262144,%llu,1\n",vfpu?"vfpu":"scalar",trial,cpu,bus,(unsigned long long)us);
-            else pspDebugScreenPrintf("Transform mismatch\n");
+            measurement(f,trial,cpu,bus,262144,us,1,vector_equal(vc,vd,VN),"transform4_%s",vfpu?"vfpu":"scalar");
         }
-    } else pspDebugScreenPrintf("VFPU transform validation failed; skipped\n");
+    } else {
+        fprintf(f,"1,transform4_vfpu_failed,0,0,0,0,0,0\n");
+        pspDebugScreenPrintf("VFPU transform validation failed; skipped\n");
+    }
     static const int16_t fm[9]={4096,2048,0,0,-4096,0,0,0,4096};
     static const int32_t ft[3]={3,-2,0};
     static int16_t fv[768], fo[768];
@@ -138,7 +145,7 @@ int main(void) {
         uint64_t us=sceKernelGetSystemTimeWide()-t;
         uint32_t sum=0;
         for(unsigned i=0;i<768;i++) sum+=(uint16_t)fo[i];
-        fprintf(f,"1,fixed_q12_transform3,%u,%d,%d,262144,%llu,%u\n",trial,cpu,bus,(unsigned long long)us,(unsigned)sum);
+        measurement(f,trial,cpu,bus,262144,us,sum,sum==25034762u,"fixed_q12_transform3");
     }
     {
         static int16_t samples[PCM_MAX_VOICES*256], left[PCM_MAX_VOICES], right[PCM_MAX_VOICES], mixed[512], reference[512];
@@ -160,13 +167,15 @@ int main(void) {
                 if(memcmp(mixed,reference,sizeof mixed)==0) {
                     uint32_t sum=2166136261u;
                     for(unsigned i=0;i<512;i++) sum=(sum^(uint16_t)mixed[i])*16777619u;
-                    fprintf(f,"1,pcm_mix_%uvoices_%s,%u,%d,%d,65536,%llu,%u\n",voices,mode,trial,cpu,bus,(unsigned long long)us,(unsigned)sum);
+                    measurement(f,trial,cpu,bus,65536,us,sum,1,"pcm_mix_%uvoices_%s",voices,mode);
                 } else fprintf(f,"1,pcm_mix_%uvoices_%s_failed,%u,%d,%d,0,0,0\n",voices,mode,trial,cpu,bus);
             }
         }
         pspDebugScreenPrintf("PCM mixer complete\n");
     }
+    fflush(f);
     audio_output_bench(f);
+    fflush(f);
     pspDebugScreenPrintf("Starting final GE transfer benchmark\n");
     ge_transfer_bench(f);
     pspDebugScreenInit();
