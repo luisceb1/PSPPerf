@@ -6,6 +6,6 @@ LIBDIR := $(PSPPERF_PTHREAD_DIR)
 LDFLAGS += -Wl,-Map,PSPPerf.map
 LIBS = -lpspgu -lpspge -lpsppower -lpspaudio
 EXTRA_TARGETS = EBOOT.PBP
-PSP_EBOOT_TITLE = PSPPerf 0.5
+PSP_EBOOT_TITLE = PSPPerf 0.6 RC1
 PSPSDK = $(shell psp-config --pspsdk-path)
 include $(PSPSDK)/lib/build.mak

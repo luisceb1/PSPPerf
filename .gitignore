@@ -4,3 +4,10 @@
 *.SFO
 EBOOT.PBP
 PSPPERF.CSV
+PSPPerf.map
+build-manifest.json
+sdk-notices/
+local-builds/
+sessions/
+PSPPERF.BIN
+multi-report.json
