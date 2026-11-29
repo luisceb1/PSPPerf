@@ -19,6 +19,6 @@ Scope: source review and host test design, not physical validation. No native Me
 
 - Test native execution, output validity and clocks on PSP Go with the same pinned artifact. Retain failed or incomplete sessions and do not mislabel them.
 - Inspect driver return values and native synchronization semantics before changing GE error recovery; never reuse a potentially outstanding GE list or buffer.
-- Make explicit benchmark profile/version mandatory for new-format sessions before multi-session inference. Preserve original raw CSV and metadata.
-- Record optional storage file hash, model, medium and power source. Match builds and clocks; repeat independent sessions.
+- Explicit benchmark profile and pseudonymous device identity are mandatory in the new archive CLI and multi-session analyzer. Legacy archives without these fields remain individually analyzable. Preserve original raw CSV and metadata.
+- Archive CLI records optional storage file hash, model, medium and power source. Multi-session analysis groups matching builds and clocks and excludes incomplete or duplicated results. Repeat independent sessions.
 - Review license and dependencies before publishing a release; no measured acceleration yet.
