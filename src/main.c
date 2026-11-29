@@ -8,6 +8,7 @@
 #include "storage.h"
 #include "vector.h"
 #include "fixed.h"
+#include "pcm.h"
 #include "ge_transfer.h"
 PSP_MODULE_INFO("PSPPerf", 0, 0, 1);
 PSP_MAIN_THREAD_ATTR(PSP_THREAD_ATTR_USER | PSP_THREAD_ATTR_VFPU);
@@ -136,6 +137,23 @@ int main(void) {
         uint32_t sum=0;
         for(unsigned i=0;i<768;i++) sum+=(uint16_t)fo[i];
         fprintf(f,"1,fixed_q12_transform3,%u,%d,%d,262144,%llu,%u\n",trial,cpu,bus,(unsigned long long)us,(unsigned)sum);
+    }
+    {
+        static int16_t samples[PCM_MAX_VOICES*256], left[PCM_MAX_VOICES], right[PCM_MAX_VOICES], mixed[512];
+        for(unsigned i=0;i<PCM_MAX_VOICES*256;i++) samples[i]=(int16_t)((int)(i%1021)-510);
+        for(unsigned i=0;i<PCM_MAX_VOICES;i++) { left[i]=8192; right[i]=(i%2)?-4096:4096; }
+        for(unsigned voices=1;voices<=24;voices=(voices==1?8:voices==8?24:25)) {
+            for(unsigned trial=0;trial<7;trial++) {
+                int cpu=scePowerGetCpuClockFrequencyInt(),bus=scePowerGetBusClockFrequencyInt();
+                uint64_t t=sceKernelGetSystemTimeWide();
+                for(unsigned rep=0;rep<256;rep++) pcm_mix(mixed,samples,left,right,256,voices);
+                uint64_t us=sceKernelGetSystemTimeWide()-t;
+                uint32_t sum=2166136261u;
+                for(unsigned i=0;i<512;i++) sum=(sum^(uint16_t)mixed[i])*16777619u;
+                fprintf(f,"1,pcm_mix_%uvoices,%u,%d,%d,65536,%llu,%u\n",voices,trial,cpu,bus,(unsigned long long)us,(unsigned)sum);
+            }
+        }
+        pspDebugScreenPrintf("PCM mixer complete\n");
     }
     pspDebugScreenPrintf("Starting final GE transfer benchmark\n");
     ge_transfer_bench(f);
