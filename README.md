@@ -21,3 +21,6 @@ Record model, firmware, power source, storage and SDK image digest separately. R
 - https://github.com/pspdev/pspsdk
 - https://pspdev.github.io/installation/docker.html
 - https://pspdev.github.io/pspsdk/group__ThreadMan.html
+
+## Cache sweep (0.2 experimental)
+Dependent indexed loads through a deterministic single-cycle permutation, 1 KiB to 1 MiB in powers of two. Seven repetitions of 1,048,576 loads per size after a full traversal. Divide elapsed_us by work_units and multiply by 1000 for ns/load. Checksums must agree within each size. The result includes loop overhead, address calculation and cache/TLB effects; it is not a direct measurement of intrinsic cache latency. No cache invalidation or privileged operations. Compare identical clocks and builds.
