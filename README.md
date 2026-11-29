@@ -1,6 +1,9 @@
 # PSPPerf 0.5 — experimental prototype
 Independent PSP performance toolkit for reproducible measurements. No hardware results yet.
 
+## License
+PSPPerf original source is MIT; see [LICENSE](LICENSE) and the [third-party inventory](docs/THIRD_PARTY.md). CI artifacts include the link map and notices from the pinned SDK installation; final release clearance requires reviewing exact linked members and source notices. PSPPerf remains independent of PSX-P Revival.
+
 ## Build
 Use PSPSDK (`make`) or the build workflow, which runs host correctness tests and uploads EBOOT.PBP plus build-manifest.json. The CI SDK image is pinned in `build/pspdev-image.txt` to the digest observed in successful build #139 ([run](https://github.com/luisceb1/PSPPerf/actions/runs/46265876178)). The CI uses linux/amd64. For a matching local Docker build from a clean checkout (Bash/WSL):
 
