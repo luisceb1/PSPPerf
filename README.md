@@ -30,3 +30,6 @@ Place an existing file of at least 16 MiB named PSPPERF.BIN beside the EBOOT (us
 
 ## VFPU vector addition (experimental)
 Compare scalar C with native four-lane VFPU addition using 1024 aligned floats per array and 1024 calls per trial. Seven paired trials alternate order. Exact equality is required for the bounded integer-valued float inputs before and after timing; failed comparisons are omitted. CSV checksum 1 denotes successful comparison, not a hash. This tests a specific load/add/store workload, not peak VFPU arithmetic or general floating-point accuracy. Host tests exercise only scalar code; PSP assembly build and hardware execution are separate gates. No measured speedups yet.
+
+## VFPU dot4 (experimental)
+Compare scalar four-component dot products with vdot.q, using the same bounded integer-valued float inputs as the addition benchmark. Each trial computes 262144 dot products (work_units counts products, not individual arithmetic instructions); seven paired trials alternate order. Exact equality is appropriate for these inputs because products and intermediate sums are exactly representable. It does not establish equivalence for arbitrary floats, rounding, saturation or PS1 GTE fixed-point behavior. Host tests check scalar reference only; native correctness and speed require hardware. No speedup claims.
