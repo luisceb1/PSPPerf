@@ -74,4 +74,5 @@ jobs:
             docs/THIRD_PARTY.md
             sdk-notices/
             relink-kit/
+            licenses/
           if-no-files-found: error
