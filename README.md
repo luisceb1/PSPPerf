@@ -1,5 +1,5 @@
-# PSPPerf 0.5 — experimental prototype
-Independent PSP performance toolkit for reproducible measurements. No hardware results yet.
+# PSPPerf 0.6 RC1 — experimental candidate
+Independent PSP performance toolkit for reproducible measurements. No hardware results yet. See the [changelog](CHANGELOG.md) and [PSP Go physical test protocol](docs/PSP_GO_TEST_PROTOCOL.md).
 
 ## License
 PSPPerf original source is MIT; see [LICENSE](LICENSE) and the [third-party inventory](docs/THIRD_PARTY.md). CI evidence artifacts include the link map and notices from the pinned SDK installation. Binary upload is suspended pending review of the statically linked pthread-embedded runtime and other applicable notices. PSPPerf remains independent of PSX-P Revival.
@@ -8,17 +8,16 @@ PSPPerf original source is MIT; see [LICENSE](LICENSE) and the [third-party inve
 Use PSPSDK (`make`) or the build workflow, which runs host correctness tests and builds and hashes EBOOT.PBP and uploads build evidence plus build-manifest.json (binary upload suspended pending third-party static-link review). The CI SDK image is pinned in `build/pspdev-image.txt` to the digest observed in successful build #139 ([run](https://github.com/luisceb1/PSPPerf/actions/runs/46265876178)). The CI uses linux/amd64. For a matching local Docker build from a clean checkout (Bash/WSL):
 
 ```sh
-image="$(cat build/pspdev-image.txt)"
-docker run --rm --platform linux/amd64 -v "$PWD:/source" -w /source "$image" make
+bash tools/build_local.sh local-builds/0.6-rc1
 ```
 
-The CI manifest records the actual checked-out commit and tree (PR test merges differ from main commits), SDK image digest and image ID, compiler version, run URL/attempt, and exact EBOOT SHA-256 and size. This is unsigned build evidence, not an independent attestation or a claim of byte-for-byte reproducibility. Build locally from a clean main checkout for personal hardware experiments while binary distribution is on hold.
+The CI manifest records the actual checked-out commit and tree (PR test merges differ from main commits), SDK image digest and image ID, compiler version, run URL/attempt, and exact EBOOT SHA-256 and size. This is unsigned build evidence, not an independent attestation or a claim of byte-for-byte reproducibility. Build locally from a clean main checkout for personal hardware experiments while binary distribution is on hold. The local script archives tracked Git source into a fresh directory and writes an explicitly local unsigned manifest; it does not claim a CI run.
 
 ## Relinking
 See [object-only relink kit](docs/RELINK.md). CI rebuilds the exact pthread source and links the original PSPPerf application objects against the replacement archive. The evidence artifact includes corresponding source and unlinked application objects, not EBOOT.PBP.
 
 ## Run
-Copy EBOOT.PBP to PSP/GAME/PSPPerf/ on internal or external storage. Launch from XMB. Wait for seven trials; press CROSS to exit. Retrieve PSPPERF.CSV from the application working directory. Running again overwrites the previous CSV: copy it first. No clock changes, kernel patches or raw storage writes are performed.
+Copy EBOOT.PBP to PSP/GAME/PSPPerf/ on internal or external storage. Launch from XMB. Wait for all benchmark stages and the saved-CSV message; press CROSS to exit. Retrieve PSPPERF.CSV from the application working directory. Running again overwrites the previous CSV: copy it first. No clock changes, kernel patches or raw storage writes are performed.
 
 ## Method
 Record model, firmware, power source, storage and SDK image digest separately. Run three sessions per configuration; retain raw samples, compare medians and dispersion, and reject comparisons across differing CPU/bus clocks. The xorshift benchmark measures a dependent integer workload, not total CPU throughput. memcpy measures effective copy throughput, not raw DRAM bandwidth; work_units counts bytes copied, not bus traffic. PPSSPP results are for functional smoke tests only. CSV timing uses microseconds. Integer checksum should be constant; memcpy checksum should be 496. No real hardware timings have been collected.
