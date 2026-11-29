@@ -1,4 +1,4 @@
-# PSPPerf 0.3 — experimental prototype
+# PSPPerf 0.4 — experimental prototype
 Independent PSP performance toolkit for reproducible measurements. No hardware results yet.
 
 ## Build
@@ -39,3 +39,6 @@ Row-major 4x4 matrix applied to batches of 256 four-component vectors. Native ve
 
 ## Fixed-point reference (experimental)
 Generic 3x3 Q12 transform with signed 16-bit coefficients and vertices, signed 32-bit translation, 64-bit accumulator, floor division by 4096 and signed 16-bit saturation. Seven trials of 262144 transforms. Host tests cover negative fractions, exact boundaries, extreme translations and saturation, with undefined-behavior sanitizer. This is intentionally not a GTE implementation: hardware-specific accumulator wrapping, intermediate overflow flags, limiter modes, register side effects and projection are absent. Do not substitute VFPU floating-point operations without bit-exact differential validation. The fixed-point timing is a baseline, not a comparison with the unrelated 4x4 float benchmark.
+
+## Graphics Engine transfer (experimental)
+Final benchmark compares CPU memcpy to uncached VRAM with synchronous sceGuCopyImage RAM-to-VRAM transfers, 256x256 RGBA8888, 32 copies per trial and seven alternating paired trials. Uses an off-screen region starting 1 MiB into EDRAM, checks available capacity, writes back source cache before GE access and verifies every destination word after each trial. The measurement includes command list submission and synchronization; it does not measure asynchronous overlap or peak hardware bandwidth. Repeated copies use the same source and destination; validation confirms final contents, not every intermediate copy. Failure rows have zero work and must be excluded from timing analyses. GU owns graphics state during this final test. Native hardware validation is required; no speedup claims.
