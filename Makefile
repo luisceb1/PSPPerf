@@ -1,8 +1,8 @@
 TARGET = PSPPerf
-OBJS = src/main.o src/bench.o src/storage.o src/vector.o src/vector_vfpu.o src/fixed.o src/ge_transfer.o
+OBJS = src/main.o src/bench.o src/storage.o src/vector.o src/vector_vfpu.o src/fixed.o src/ge_transfer.o src/pcm.o
 CFLAGS = -O2 -G0 -Wall -Wextra -std=gnu99
 LIBS = -lpspgu -lpspge -lpsppower
 EXTRA_TARGETS = EBOOT.PBP
-PSP_EBOOT_TITLE = PSPPerf 0.4
+PSP_EBOOT_TITLE = PSPPerf 0.5
 PSPSDK = $(shell psp-config --pspsdk-path)
 include $(PSPSDK)/lib/build.mak
