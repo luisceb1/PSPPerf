@@ -16,6 +16,7 @@ jobs:
       - run: python3 -m unittest discover -s tests -p test_analysis.py
       - run: python3 -m unittest discover -s tests -p test_archive_session.py
       - run: python3 -m unittest discover -s tests -p test_build_manifest.py
+      - run: python3 -m unittest discover -s tests -p test_analyze_sessions.py
   psp:
     runs-on: ubuntu-latest
     steps:

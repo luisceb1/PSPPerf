@@ -48,7 +48,11 @@ SKIP_GROUPS = {
     "ge_copy4_skipped": {name for name in REQUIRED if name.startswith("ge_copy4_")},
 }
 
-def analyze(stream):
+PROFILES = ("legacy-0.5", "audio-v1")
+
+def analyze(stream, profile=None, storage_expected=None):
+    if profile is not None and profile not in PROFILES:
+        raise ValueError("unknown benchmark profile")
     reader = csv.DictReader(stream)
     if reader.fieldnames != FIELDS:
         raise ValueError("unexpected CSV header")
@@ -110,8 +114,15 @@ def analyze(stream):
             issues.append(f"{name}: inconsistent checksums")
         summaries.append(dict(test=name,cpu_mhz=cpu,bus_mhz=bus,work_units=work,n=len(samples),
             median_us=median,mad_us=statistics.median(abs(x-median) for x in durations),
-            min_us=min(durations),max_us=max(durations),checksum_stable=stable))
-    expected = REQUIRED | (OPTIONAL if seen & OPTIONAL else set()) | (AUDIO if seen & AUDIO else set())
+            min_us=min(durations),max_us=max(durations),checksum_stable=stable,
+            checksum=samples[0][2] if stable else None))
+    if profile == "legacy-0.5" and seen & AUDIO:
+        issues.append("audio rows contradict legacy profile")
+    if storage_expected is False and seen & OPTIONAL:
+        issues.append("storage rows contradict declared absence of input")
+    if storage_expected is True and "storage_skipped" in skipped:
+        issues.append("storage skipped despite declared input")
+    expected = REQUIRED | (OPTIONAL if storage_expected is True or seen & OPTIONAL else set()) | (AUDIO if profile == "audio-v1" or seen & AUDIO else set())
     missing = {name:[i for i in range(7) if (name,i) not in rows] for name in sorted(expected)}
     missing = {k:v for k,v in missing.items() if v}
     comparisons = []
@@ -143,10 +154,11 @@ def analyze(stream):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("csv")
+    parser.add_argument("--profile", choices=PROFILES)
     parser.add_argument("--output",help="write JSON report instead of stdout")
     args=parser.parse_args()
     with open(args.csv,encoding="utf-8-sig",newline="") as stream:
-        result=analyze(stream)
+        result=analyze(stream,args.profile)
     report=json.dumps(result,indent=2,allow_nan=False)
     if args.output:
         with open(args.output,"w",encoding="utf-8") as out:

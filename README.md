@@ -72,9 +72,9 @@ Run `python3 tools/analyze.py PSPPERF.CSV --output report.json` on a PC. The ana
 Run from repository root (Python 3):
 
 ```sh
-python3 -m tools.archive_session PSPPERF.CSV EBOOT.PBP --environment hardware --model "PSP Go" --firmware "6.61 ARK-5" --storage internal --power battery --commit FULL_GIT_SHA --sdk-digest sha256:IMAGE_DIGEST
+python3 -m tools.archive_session PSPPERF.CSV EBOOT.PBP --environment hardware --profile audio-v1 --device-id go-01 --model "PSP Go" --firmware "6.61 ARK-5" --storage internal --power battery --commit FULL_GIT_SHA --sdk-digest sha256:IMAGE_DIGEST
 ```
-For CI builds, replace the two commit/digest options with `--build-manifest build-manifest.json` to derive them automatically from the accompanying unsigned manifest. The archive checks EBOOT hash and size and rejects contradictory declared commit/digest values; it preserves the original build manifest and its hash. For other builds, replace placeholders with actual build provenance. Archive immediately after each run; the device CSV is overwritten on subsequent launches. Each archive has a unique ID and preserves raw CSV, exact supplied EBOOT, JSON analysis and SHA-256 manifest. Hardware and emulator archives are separated. Metadata is operator-declared; hashes identify files but do not prove execution on hardware or build origin. Do not invent a digest if unavailable. The archive timestamp records collection on the PC, not execution on PSP. Keep archives outside version control unless deliberately publishing reviewed results.
+For CI builds, replace the two commit/digest options with `--build-manifest build-manifest.json` to derive them automatically from the accompanying unsigned manifest. The archive checks EBOOT hash and size and rejects contradictory declared commit/digest values; it preserves the original build manifest and its hash. For other builds, replace placeholders with actual build provenance. Use `--profile audio-v1` for builds with audio output or `legacy-0.5` for earlier builds. Use a stable pseudonym (not a serial number) for each device. If running storage tests, pass `--storage-input PSPPERF.BIN` with the exact original input file; its SHA-256 is recorded, not independently verified on the device. Archive immediately after each run; the device CSV is overwritten on subsequent launches. Each archive has a unique ID and preserves raw CSV, exact supplied EBOOT, JSON analysis and SHA-256 manifest. Hardware and emulator archives are separated. Metadata is operator-declared; hashes identify files but do not prove execution on hardware or build origin. Do not invent a digest if unavailable. The archive timestamp records collection on the PC, not execution on PSP. Keep archives outside version control unless deliberately publishing reviewed results.
 
 
 ## Audio output timing (experimental)
@@ -83,3 +83,10 @@ Before the final GU test, reserve a stereo hardware audio channel for 256, 1024 
 
 ## Pre-hardware audit
 See [technical audit](docs/TECHNICAL_AUDIT.md) for source findings, corrective changes and remaining hardware validation gates. Observed clock drift or invalid timing yields a failure marker. No hardware measurements yet.
+
+
+## Multi-session analysis
+```sh
+python3 -m tools.analyze_sessions sessions --output multi-report.json
+```
+The scanner reanalyzes raw CSV and checks archived EBOOT/CSV hashes, the optional unsigned build manifest, explicit profile, device identity, storage input identity and complete seven-trial coverage. Old archives lacking those metadata fields remain readable individually but are excluded from aggregation. Failed/incomplete sessions remain on disk and appear in the excluded list. Identical raw CSV or repeated session IDs are excluded conservatively. Configurations are separated by exact EBOOT hash, commit, SDK, device, environment, model, firmware, storage, power, input-file hash, benchmark profile and observed CPU/bus clocks; unsigned build manifest presence also partitions groups. Storage checksums must agree within each group. Statistics use equally weighted session medians and session-level paired ratios, not pooled trials. One or two physical sessions are insufficient for repeated-hardware status; three is a descriptive minimum, not proof of significance. Emulator sessions are never hardware evidence. Compare configurations manually; no automatic cross-configuration speedup claims.
