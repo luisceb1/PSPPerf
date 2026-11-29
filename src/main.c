@@ -6,12 +6,16 @@
 #include <stdio.h>
 #include "bench.h"
 #include "storage.h"
+#include "vector.h"
 PSP_MODULE_INFO("PSPPerf", 0, 0, 1);
-PSP_MAIN_THREAD_ATTR(PSP_THREAD_ATTR_USER);
+PSP_MAIN_THREAD_ATTR(PSP_THREAD_ATTR_USER | PSP_THREAD_ATTR_VFPU);
 #define N (1024*1024)
 static unsigned char src[N] __attribute__((aligned(64)));
 static unsigned char dst[N] __attribute__((aligned(64)));
 static uint32_t ring[N/sizeof(uint32_t)] __attribute__((aligned(64)));
+#define VN 1024
+static float va[VN] __attribute__((aligned(16))), vb[VN] __attribute__((aligned(16)));
+static float vc[VN] __attribute__((aligned(16))), vd[VN] __attribute__((aligned(16)));
 static int exit_callback(int a, int b, void *p) { (void)a; (void)b; (void)p; sceKernelExitGame(); return 0; }
 static int callback_thread(SceSize a, void *p) { (void)a; (void)p; int cb=sceKernelCreateCallback("Exit",exit_callback,0); if(cb>=0) sceKernelRegisterExitCallback(cb); sceKernelSleepThreadCB(); return 0; }
 int main(void) {
@@ -66,6 +70,23 @@ int main(void) {
         pspDebugScreenPrintf("Storage sweep complete\n");
     } else pspDebugScreenPrintf("Storage skipped: need PSPPERF.BIN >=16 MiB\n");
     if(input) fclose(input);
+    for(unsigned i=0;i<VN;i++) { va[i]=(float)((int)(i%127)-63); vb[i]=(float)((int)(i%31)-15); }
+    vector_add_scalar(vc,va,vb,VN);
+    vector_add_vfpu(vd,va,vb,VN);
+    if(vector_equal(vc,vd,VN)) {
+        for(unsigned trial=0;trial<7;trial++) for(unsigned order=0;order<2;order++) {
+            unsigned vfpu=(trial+order)%2;
+            int cpu=scePowerGetCpuClockFrequencyInt(), bus=scePowerGetBusClockFrequencyInt();
+            uint64_t t=sceKernelGetSystemTimeWide();
+            for(unsigned rep=0;rep<1024;rep++) {
+                if(vfpu) vector_add_vfpu(vd,va,vb,VN);
+                else vector_add_scalar(vd,va,vb,VN);
+            }
+            uint64_t us=sceKernelGetSystemTimeWide()-t;
+            if(vector_equal(vc,vd,VN)) fprintf(f,"1,vector_add_%s,%u,%d,%d,1048576,%llu,1\n",vfpu?"vfpu":"scalar",trial,cpu,bus,(unsigned long long)us);
+            else pspDebugScreenPrintf("Vector mismatch\n");
+        }
+    } else pspDebugScreenPrintf("VFPU validation failed; skipped\n");
     int error=ferror(f); if(fclose(f)!=0) error=1;
     pspDebugScreenPrintf(error?"CSV write failed\n":"Saved PSPPERF.CSV\n");
 done:

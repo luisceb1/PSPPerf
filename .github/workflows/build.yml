@@ -7,6 +7,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: cc -std=gnu99 -O2 -Wall -Wextra -Werror -Isrc src/bench.c tests/test_bench.c -o /tmp/test-bench && /tmp/test-bench
       - run: cc -std=gnu99 -O2 -Wall -Wextra -Werror -Isrc src/bench.c src/storage.c tests/test_storage.c -o /tmp/test-storage && /tmp/test-storage
+      - run: cc -std=gnu99 -O2 -Wall -Wextra -Werror -Isrc src/vector.c tests/test_vector.c -o /tmp/test-vector && /tmp/test-vector
   psp:
     runs-on: ubuntu-latest
     steps:
