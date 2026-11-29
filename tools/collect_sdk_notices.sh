@@ -10,4 +10,4 @@ if [ -d "$PSPDEV/share/licenses" ]; then
 fi
 test -s sdk-notices/target/pspsdk/LICENSE
 test -s sdk-notices/target/newlib/COPYING.NEWLIB
-grep -E '^(pspsdk|gcc|newlib) [0-9a-f]{40} ' sdk-notices/build.txt
+grep -E '^(pspsdk|gcc|newlib|pthread[^ ]*) [0-9a-f]{40} ' sdk-notices/build.txt
