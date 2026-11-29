@@ -18,12 +18,43 @@ OPTIONAL = {f"storage_{mode}_{n}B" for mode in ("seq","random") for n in (2048,4
 
 AUDIO = {f"audio_output_{n}_{mode}" for n in (256,1024,2048) for mode in ("first","steady","drain")}
 
+# Exact workloads and deterministic checksums of the schema-1 fixture.
+# Storage checksums depend on operator-supplied file contents.
+WORK = {"integer_xorshift":2000000,"memcpy_1m":33554432,"fixed_q12_transform3":262144}
+CHECK = {"integer_xorshift":3781158709,"memcpy_1m":496,"fixed_q12_transform3":25034762}
+for i, checksum in enumerate((45,96,34,1017,483,4636,5651,13401,7266,38861,45489),10):
+    WORK[f"chase_{2**i}B"] = 1048576
+    CHECK[f"chase_{2**i}B"] = checksum
+for prefix, work, checksum in (("vector_add",1048576,1),("vector_dot4",262144,1),
+                              ("transform4",262144,1),("ram_vram",8388608,1),
+                              ("ge_copy4",8388608,1),("ge_sprites",2048,1),
+                              ("ge_cpu",32,4264267730),
+                              ("pcm_mix_1voices",65536,3049920005),
+                              ("pcm_mix_8voices",65536,1459269962),
+                              ("pcm_mix_24voices",65536,4201416277)):
+    for name in REQUIRED:
+        if name.startswith(prefix+"_"):
+            WORK[name], CHECK[name] = work, checksum
+for name in OPTIONAL:
+    WORK[name] = 1048576
+for n in (256,1024,2048):
+    for mode, work in (("first",n),("steady",n*16),("drain",1)):
+        name = f"audio_output_{n}_{mode}"
+        WORK[name], CHECK[name] = work, 0
+assert set(WORK) == REQUIRED | OPTIONAL | AUDIO
+SKIP_GROUPS = {
+    "storage_skipped": OPTIONAL,
+    "ge_transfer_skipped": {name for name in REQUIRED if name.startswith(("ram_vram_","ge_"))},
+    "ge_copy4_skipped": {name for name in REQUIRED if name.startswith("ge_copy4_")},
+}
+
 def analyze(stream):
     reader = csv.DictReader(stream)
     if reader.fieldnames != FIELDS:
         raise ValueError("unexpected CSV header")
     rows, issues, skipped = {}, [], []
     invalid = set()
+    seen = set()
     for line, row in enumerate(reader, 2):
         try:
             if None in row or any(row[k] is None for k in FIELDS):
@@ -33,12 +64,24 @@ def analyze(stream):
             if schema != 1 or not name or not 0 <= trial < 7 or not 0 <= checksum <= 0xffffffff:
                 raise ValueError("invalid schema, trial or checksum")
             if name.endswith("_skipped"):
+                if name not in SKIP_GROUPS or trial != 0 or any((cpu,bus,work,us,checksum)) or name in skipped:
+                    raise ValueError("invalid or duplicate skip marker")
                 skipped.append(name)
                 continue
             if name.endswith("_failed"):
-                invalid.add((name[:-7],trial))
+                base = name[:-7]
+                if base not in WORK or any((work,us,checksum)):
+                    raise ValueError("invalid failure marker")
+                seen.add(base)
+                invalid.add((base,trial))
                 issues.append(f"{name} trial {trial}")
                 continue
+            if name not in WORK:
+                raise ValueError("unknown test name")
+            seen.add(name)
+            if work != WORK[name] or (name in CHECK and checksum != CHECK[name]):
+                invalid.add((name,trial))
+                raise ValueError("unexpected workload or checksum")
             if min(cpu,bus,work) <= 0 or us < 0 or (us == 0 and name not in AUDIO):
                 raise ValueError("nonpositive clock, workload or duration")
             key = (name,trial)
@@ -48,6 +91,10 @@ def analyze(stream):
             rows[key] = (cpu,bus,work,us,checksum)
         except (ValueError,TypeError) as e:
             issues.append(f"line {line}: {e}")
+    for marker in skipped:
+        if seen & SKIP_GROUPS[marker]:
+            issues.append(f"{marker}: contradicts recorded tests")
+            invalid.update(key for key in rows if key[0] in SKIP_GROUPS[marker])
     for key in invalid:
         rows.pop(key,None)
     names = {name for name,_ in rows}
@@ -64,8 +111,7 @@ def analyze(stream):
         summaries.append(dict(test=name,cpu_mhz=cpu,bus_mhz=bus,work_units=work,n=len(samples),
             median_us=median,mad_us=statistics.median(abs(x-median) for x in durations),
             min_us=min(durations),max_us=max(durations),checksum_stable=stable))
-    audio_seen = (names | {name for name,_ in invalid} | {name.removesuffix("_skipped") for name in skipped}) & AUDIO
-    expected = REQUIRED | (OPTIONAL if names & OPTIONAL else set()) | (AUDIO if audio_seen else set())
+    expected = REQUIRED | (OPTIONAL if seen & OPTIONAL else set()) | (AUDIO if seen & AUDIO else set())
     missing = {name:[i for i in range(7) if (name,i) not in rows] for name in sorted(expected)}
     missing = {k:v for k,v in missing.items() if v}
     comparisons = []
