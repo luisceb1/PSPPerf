@@ -1,4 +1,5 @@
 #include "ge_transfer.h"
+#include "bench.h"
 #include <pspgu.h>
 #include <pspge.h>
 #include <pspkernel.h>
@@ -132,6 +133,33 @@ void ge_transfer_bench(FILE *f) {
                 if((uncached[y*WIDTH+x]&0xffffffu)!=(vertices[2*((y/32)*8+x/32)].color&0xffffffu)) ok=0;
             if(ok) fprintf(f,"1,ge_sprites_%s,%u,%d,%d,2048,%llu,1\n",batched?"batch":"single",trial,cpu,bus,(unsigned long long)us);
             else fprintf(f,"1,ge_sprites_%s_failed,%u,%d,%d,0,0,0\n",batched?"batch":"single",trial,cpu,bus);
+        }
+    }
+    /* Same GE transfer and dependent integer workload in both modes.
+       Source, destination and command list remain untouched until sync. */
+    {
+        const unsigned iterations=65536;
+        uint32_t expected=1;
+        for(unsigned rep=0;rep<REPS;rep++) expected=bench_integer(expected,iterations);
+        for(unsigned trial=0;trial<7;trial++) for(unsigned order=0;order<2;order++) {
+            unsigned overlap=(trial+order)%2;
+            for(unsigned i=0;i<WIDTH*HEIGHT;i++) uncached[i]=~pixels[i];
+            __asm__ volatile("sync" ::: "memory");
+            uint32_t sum=1;
+            int cpu=scePowerGetCpuClockFrequencyInt(),bus=scePowerGetBusClockFrequencyInt();
+            uint64_t t=sceKernelGetSystemTimeWide();
+            for(unsigned rep=0;rep<REPS;rep++) {
+                sceGuStart(GU_DIRECT,list);
+                sceGuCopyImage(GU_PSM_8888,0,0,WIDTH,HEIGHT,WIDTH,pixels,0,0,WIDTH,target);
+                sceGuFinish();
+                if(!overlap) sceGuSync(0,0);
+                sum=bench_integer(sum,iterations);
+                if(overlap) sceGuSync(0,0);
+            }
+            uint64_t us=sceKernelGetSystemTimeWide()-t;
+            if(sum==expected && verify(uncached))
+                fprintf(f,"1,ge_cpu_%s,%u,%d,%d,%u,%llu,%u\n",overlap?"overlap":"serial",trial,cpu,bus,REPS,(unsigned long long)us,(unsigned)sum);
+            else fprintf(f,"1,ge_cpu_%s_failed,%u,%d,%d,0,0,0\n",overlap?"overlap":"serial",trial,cpu,bus);
         }
     }
     sceGuTerm();
