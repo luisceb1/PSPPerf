@@ -9,6 +9,7 @@ jobs:
       - run: cc -std=gnu99 -O2 -Wall -Wextra -Werror -Isrc src/bench.c src/storage.c tests/test_storage.c -o /tmp/test-storage && /tmp/test-storage
       - run: cc -std=gnu99 -O2 -Wall -Wextra -Werror -Isrc src/vector.c tests/test_vector.c -o /tmp/test-vector && /tmp/test-vector
       - run: cc -std=gnu99 -O2 -Wall -Wextra -Werror -fsanitize=undefined -Isrc src/fixed.c tests/test_fixed.c -o /tmp/test-fixed && /tmp/test-fixed
+      - run: cc -std=gnu99 -O2 -Wall -Wextra -Werror -Isrc src/me_workload.c tests/test_me_workload.c -o /tmp/test-me && /tmp/test-me
   psp:
     runs-on: ubuntu-latest
     steps:
