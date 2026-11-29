@@ -80,7 +80,8 @@ int main(void) {
         unsigned requested=menu_mask(selected);
         if(!menu_can_run(requested,blocked)) {
             pspDebugScreenPrintf("\nCSV exists or cannot be checked. Exit and back up.\nPress CROSS or CIRCLE.\n");
-            (void)next_press();
+            do { b=next_press(); } while(!(b&(PSP_CTRL_CROSS|PSP_CTRL_CIRCLE)));
+            if(b&PSP_CTRL_CIRCLE) break;
             continue;
         }
         int rc=0;
