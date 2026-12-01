@@ -18,3 +18,62 @@ Status: preliminary source/documentation audit; no native ME execution.
 
 ## First workload
 Independent 32-bit xorshift blocks. Inputs and outputs are separate arrays, no OS calls from the worker. Compare 1, 16, 256 jobs with 64, 1024, 16384 iterations per job; then investigate PCM mixing and pixel conversion. Host reference is not an ME emulator and does not establish hardware behavior.
+
+
+## December 1 — native interface gate
+
+PSX-P Revival physical checkpoint b43ed02: 38.47 guest VBlanks/s
+(76.93% PAL), 1362 PCM starvation episodes in 196.43 s. Further
+CPU-only microoptimizations are not the current research priority.
+This does not establish a PSPPerf hardware measurement.
+
+Source review, pinned references (original authors and MIT notices
+remain with their respective repositories; no upstream code vendored):
+- [libpspme](https://github.com/pspdev/libpspme/tree/a5d98ebc57032b05844d98e5479fb0a6754261e7):
+  only a print example and kernel template, no native dispatcher.
+- [Safe Task](https://github.com/mcidclan/psp-media-engine-safe-task/tree/c4c60104b7fbf99929da3459cda663f9c7cc7a67):
+  deprecated in favor of MIST.
+- [MIST](https://github.com/mcidclan/psp-media-engine-mist/tree/5274e64fa5abc5b0a9b667e712646d5f4af040ae),
+  by mcidclan, MIT, and its
+  [custom-core dependency](https://github.com/mcidclan/psp-media-engine-custom-core/tree/0668e9770146d66f914c38647758ed8d32f70838),
+  MIT: candidate, not qualified for PSP Go/ARK-5. Its wait returns
+  without distinguishing timeout; injection is void; no public restore
+  API; firmware BL/SD table cases do not set a syscall-table address.
+  Source advertises Slim/Phat testing only. Initialization refreshes
+  the ME and uses privileged operations; a successful compile is not
+  permission to run it.
+
+Implemented a 2176-byte aligned native job mailbox with separate cache
+lines for request, seeds, reply and results, monotonic nonwrapping
+generation, reply complement, exact bounds (1..256 jobs, 0..16384
+iterations), and SC ownership state (idle, prepared, running, ready,
+quarantined). Completion requires **both** independent backend idle
+proof and matching reply. Timeout or malformed completion quarantines
+the slot permanently for that session; late completion cannot release
+it. No reset/recovery API provided. Caller must retain storage and code
+until a future verified teardown; do not reinitialize a ticket to
+bypass quarantine. Worker output is flushed before the reply token.
+
+The native MIST adapter compiles against the actual pinned headers:
+ME callback with mapped cache invalidation/writeback and finish;
+SC publish/trigger and collect with separate idle proof. There is no
+caller, no injection/initialization code, no EBOOT and no native link
+or execution. Existing benchmark EBOOTs and normal unified menu are
+unchanged. Host test uses CPU-only worker, 36 paired reference cases
+plus stale/absent reply, bounds and failure-state cases. New CI job
+compiles native PSP objects only. It does not validate mapped cache
+semantics, executable cache coherency, syscall selection or completion
+on hardware. The test case seeds must not alias the mailbox.
+
+Remaining blocking work before any native test:
+1. Establish exact supported ME image on Go; reject unknown image.
+   A single witness word is not comprehensive firmware identification.
+2. Establish original syscall entry capture/readback/restore,
+   exclusive ME service ownership and confirmed idle/cleanup, including
+   timeout and suspend/resume. Do not rely on MIST's void wait or an
+   output token as proof of return to the system handler.
+3. Review privilege bridge and error propagation; avoid loading
+   permanent modules or modifying flash. Only after lifecycle audit
+   build the separate opt-in executable and test on hardware.
+4. Compare actual CPU and ME results, dispatch/cache costs and overlap
+   at matched clocks before considering emulator integration.
