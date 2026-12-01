@@ -101,3 +101,43 @@ running are rejected. No privileged implementation, no caller, no
 linking or hardware claim. Backend proof remains unresolved, especially
 exclusive ownership and independent idle/restore verification. Do
 not interpret mock success as a safe PSP launch. CI pending.
+
+
+## Actual MIST source compilation and partial link
+
+7bf86ae passed all three jobs on push 46599582120 and PR
+46599587843. This validates our adapter against the pinned headers,
+but the implementation of the external functions was not compiled.
+
+Add tools/build_me_partial.sh and extend the same native CI job:
+compile unmodified pinned MIST dispatcher, kcall loader and utilities,
+and custom-core mapping table, then combine with our adapter,
+mailbox and session objects using a relocatable link. Verify
+transport/job symbols resolve; print unresolved symbols and worker/
+finish trampoline disassembly for ABI review. Privileged kCall_2/3
+imports and embedded PRX deliberately remain unresolved. No PRX,
+executable or firmware changes. Source copyright/license remain
+with mcidclan (MIT); source checked out at exact commits in CI,
+not copied into PSPPerf or distributed as binaries.
+
+Additional source-level blockers identified:
+- MIST injection calls cleanChannels() and waitChannels() from the
+  mapper's dmacplus.h, affecting all three channels and clearing
+  pending operations. The polling loops may run with interrupts
+  suspended without a bound. Do not equate exclusive ME access
+  with exclusive DMA ownership.
+- The PRX loader stores a process-local loaded flag, does not expose
+  the module ID or unload lifecycle, and writes a relative file
+  without truncation. No application may invoke it in current form.
+- Finish trampoline writes its sentinel in a jump delay slot;
+  a sentinel is not proof of completed system-handler return.
+  Inspect compiler-generated worker frame/calls before using it.
+  Need confirmed system-handler idle independently.
+- Mapper selection checks a single witness word, not full image
+  identity; no Go/ARK-5 evidence.
+
+A successful partial link is not a full native executable or a
+hardware run. If lifecycle cannot be established through an audited
+MIST extension, evaluate a separately bounded reset-based experiment
+in an isolated session rather than pretending coexistence is proven.
+CI pending.

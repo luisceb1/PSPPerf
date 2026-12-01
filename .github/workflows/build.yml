@@ -178,3 +178,8 @@ jobs:
             psp-nm /tmp/mist_adapter.o | grep -E " U meMistTrigger$"
             psp-size /tmp/mist_adapter.o /tmp/me_exchange.o
           '
+      - name: Compile actual upstream sources and inspect partial link
+        run: |
+          set -euo pipefail
+          image="$(cat build/pspdev-image.txt)"
+          docker run --rm --platform linux/amd64 -v "$PWD:/source:ro" -w /source "$image" sh tools/build_me_partial.sh
