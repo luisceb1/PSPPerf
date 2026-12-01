@@ -77,3 +77,27 @@ Remaining blocking work before any native test:
    build the separate opt-in executable and test on hardware.
 4. Compare actual CPU and ME results, dispatch/cache costs and overlap
    at matched clocks before considering emulator integration.
+
+
+## Lifecycle contract and CI correction
+
+4b3a66e: host and ordinary PSP jobs passed on push 46599140154 and
+PR 46599149272; native object compilation failed at missing
+pspkernel.h (SDK headers not in direct compiler search path).
+Use psp-config --pspsdk-path and explicit SDK include; external
+headers marked system, retain -Werror for our code.
+
+Add portable me_session contract, NOT a native backend. Backend
+must positively attest supported image and exclusive ownership,
+independent idle, read original entry against audited expected value,
+install and read back, check idle before each job, verify valid reply
+and idle on completion, and restore/read back original entry before
+release. Any uncertain operation permanently blocks session; no
+restore writes while in flight, no retry after failure, no release on
+mismatch. Mock injects failures at every callback, including writes
+which changed state despite reporting failure. Unknown expected
+original or changed entry, missing reply and attempted close while
+running are rejected. No privileged implementation, no caller, no
+linking or hardware claim. Backend proof remains unresolved, especially
+exclusive ownership and independent idle/restore verification. Do
+not interpret mock success as a safe PSP launch. CI pending.

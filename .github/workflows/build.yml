@@ -11,6 +11,7 @@ jobs:
       - run: cc -std=gnu99 -O2 -Wall -Wextra -Werror -fsanitize=undefined -Isrc src/fixed.c tests/test_fixed.c -o /tmp/test-fixed && /tmp/test-fixed
       - run: cc -std=gnu99 -O2 -Wall -Wextra -Werror -Isrc src/me_workload.c tests/test_me_workload.c -o /tmp/test-me && /tmp/test-me
       - run: cc -std=gnu99 -O2 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -Isrc src/me_workload.c src/me_exchange.c tests/test_me_exchange.c -o /tmp/test-me-exchange && /tmp/test-me-exchange
+      - run: cc -std=gnu99 -O2 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -Isrc src/me_session.c tests/test_me_session.c -o /tmp/test-me-session && /tmp/test-me-session
       - run: cc -std=gnu99 -O2 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -Isrc src/pcm.c tests/test_pcm.c -o /tmp/test-pcm && /tmp/test-pcm
       - run: cc -std=gnu99 -O2 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -Isrc src/audio_timing.c tests/test_audio_timing.c -o /tmp/test-audio && /tmp/test-audio
       - run: cc -std=gnu99 -O2 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -Isrc src/bench.c src/fixed.c src/pcm.c tests/test_measurement_fixtures.c -o /tmp/test-fixtures && /tmp/test-fixtures
@@ -166,7 +167,10 @@ jobs:
           ln -s ../.me-mist .me-includes/me-mist
           ln -s ../.me-core .me-includes/me-core-mapper
           docker run --rm --platform linux/amd64 -v "$PWD:/source:ro" -w /source "$image" sh -ec '
-            psp-gcc -std=gnu99 -O2 -G0 -fno-pic -ffreestanding -fno-builtin -Wall -Wextra -Werror -I/source/.me-includes -Isrc -c experiments/me-native/mist_adapter.c -o /tmp/mist_adapter.o
+            sdk="$(psp-config --pspsdk-path)"
+            test -f "$sdk/include/pspkernel.h"
+            psp-gcc -std=gnu99 -O2 -G0 -fno-pic -ffreestanding -fno-builtin -Wall -Wextra -Werror -isystem "$sdk/include" -isystem /source/.me-includes -Isrc -c experiments/me-native/mist_adapter.c -o /tmp/mist_adapter.o
+            psp-gcc -std=gnu99 -O2 -G0 -Wall -Wextra -Werror -Isrc -c src/me_session.c -o /tmp/me_session.o
             psp-gcc -std=gnu99 -O2 -G0 -Wall -Wextra -Werror -Isrc -c src/me_exchange.c -o /tmp/me_exchange.o
             psp-nm /tmp/mist_adapter.o
             psp-nm /tmp/mist_adapter.o | grep -E " T pspperf_mist_worker$"
