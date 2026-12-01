@@ -170,3 +170,32 @@ qualify its use. Exclusive DMA ownership, safe bounded polling,
 original-entry readback, module unloading, exact image identity and
 independent system-handler idle remain open. No new executable is
 safe to deploy on Go yet. CI pending.
+
+
+## Import generation correction and final ELF link gate
+
+5efb9eb: host and ordinary PSP passed; native CI failed on push
+46600677882 and PR 46600683102. Job 142480820407 shows successful
+partial link, explicit worker entry assembly and successful upstream
+kcall_prx build (including PRX generation). Failure afterward:
+"Error, couldn't open file kcall.S for writing".
+PSPSDK psp-build-exports -s writes one .S per exported library into
+the current directory (see tools/psp-build-exports.c, function
+build_stubs_output_lib), not stdout. Run it within the writable
+temporary build directory, verify both generated stubs; source
+remains read-only.
+
+Extend build-only CI with a final SDK-linked ELF (inert main, no PBP
+packaging or deployment). Verify actual MIST, generated bridge imports,
+embedded PRX bytes and PSP SDK symbols link; no claim that kernel
+imports are callable by a user-mode app. The final ELF is intentionally
+not a benchmark or native execution test. No executable artifacts
+uploaded. CI pending.
+
+Lifecycle gate remains unresolved: before actual execution, need a
+firmware-specific bounded transport with positive ownership/idle
+evidence and verified restore. Do not keep adding link layers once
+this gate is green. Next task must address hardware qualification
+and a real bounded isolated proof, or explicitly stop if upstream
+cannot provide the required lifecycle. No change to existing PSPPerf
+EBOOTs or PSX-P.

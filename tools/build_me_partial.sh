@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
 # Cross-compile pinned MIST implementation and link a relocatable object.
-# No execution, PRX construction, SDK install, firmware access or EBOOT.
+# Build-only research: no execution, SDK install, firmware access or EBOOT.
 set -eu
 sdk="$(psp-config --pspsdk-path)"
 test -f "$sdk/include/pspkernel.h"
@@ -68,8 +68,10 @@ cmake -S /source/.me-mist/kernel -B "$out/prx-build" -DUSE_PRX_COMPRESSION=OFF
 cmake --build "$out/prx-build" --target kcall_prx
 prx="$out/prx-build/kcall.prx"
 test -s "$prx"
-psp-build-exports -s /source/.me-mist/kernel/exports.exp > "$out/kcall.S"
+(cd "$out" && psp-build-exports -s /source/.me-mist/kernel/exports.exp)
 test -s "$out/kcall.S"
+grep -E "STUB_FUNC.*kCall_2" "$out/kcall.S"
+grep -E "STUB_FUNC.*kCall_3" "$out/kcall.S"
 psp-gcc -G0 -fno-pic -isystem "$sdk/include" -c "$out/kcall.S" -o "$out/imports.o"
 # Reproduce upstream byte embedding with an ordinary byte array.
 {
@@ -89,3 +91,23 @@ done
 sha256sum "$prx"
 psp-size "$out/me-with-bridge.o"
 echo "PASS upstream bridge PRX built and import/embedded symbols resolved; no executable or runtime"
+
+# Final ELF link gate, with SDK imports and the actual generated stubs.
+# A deliberately inert main ensures there is no executable test path.
+# Do not create a PBP, publish an executable, or run this ELF.
+cp /source/experiments/me-native/link_probe.c "$out/link_probe.c"
+cp /source/experiments/me-native/link_probe.mk "$out/Makefile"
+make -C "$out" PSPPerfMELink.elf
+test -s "$out/PSPPerfMELink.elf"
+psp-nm "$out/PSPPerfMELink.elf" > "$out/final-symbols.txt"
+for symbol in main pspperf_mist_worker pspperf_mist_submit pspperf_mist_collect meMistInit meMistFinish kCall_2 kCall_3 embedded_kcall; do
+    grep -E " [TtDdRr] $symbol$" "$out/final-symbols.txt"
+done
+psp-nm -u "$out/PSPPerfMELink.elf" > "$out/final-unresolved.txt"
+cat "$out/final-unresolved.txt"
+if grep -E ' U (meMist|meCore|me_session_|me_worker_|pspperf_mist_|kCall_|embedded_kcall|sceKernel|sceIo|pspSdkLoadStartModule)' "$out/final-unresolved.txt"; then
+    echo "Unexpected unresolved ME/SDK symbol in final ELF" >&2
+    exit 1
+fi
+psp-size "$out/PSPPerfMELink.elf"
+echo "PASS build-only ELF link with actual MIST bridge and SDK imports"
