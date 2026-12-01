@@ -232,3 +232,16 @@ If hang, do not keep trying; full power-off/reboot, recover the report.
 A successful probe qualifies only these observed reads and module
 lifecycle, not MIST initialization, idle proof or restoration.
 Both binaries generated locally, no CI distribution. CI pending.
+
+
+## Windows CRLF build correction
+
+a5efe7c passed all three jobs on push 46601754367 and PR
+46601761354. Local Windows PowerShell build failed before compilation:
+`set: line 4: illegal option -`. Shell tracing showed a carriage
+return after -eu. The committed script contains LF, but the Windows
+working tree and even the local Git archive retained CRLF. Explicit
+LF attributes now cover scripts and native source/build inputs.
+Use a fresh scratch export, with Git core.autocrlf=false and
+core.eol=lf, and verify the actual input bytes before Docker execution.
+Do not install incomplete/stale outputs. No runtime source change.
