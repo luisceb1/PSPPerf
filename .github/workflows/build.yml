@@ -14,6 +14,7 @@ jobs:
       - run: cc -std=gnu99 -O2 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -Isrc src/audio_timing.c tests/test_audio_timing.c -o /tmp/test-audio && /tmp/test-audio
       - run: cc -std=gnu99 -O2 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -Isrc src/bench.c src/fixed.c src/pcm.c tests/test_measurement_fixtures.c -o /tmp/test-fixtures && /tmp/test-fixtures
       - run: make -C accel
+      - run: cc -std=c99 -O2 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -Iaccel/include accel/src/ring.c tests/test_ring.c -o /tmp/test-ring && /tmp/test-ring
       - run: cc -std=c99 -O2 -Wall -Wextra -Werror -fsanitize=undefined,address -fno-sanitize-recover=all -Iaccel/include accel/src/pixels.c tests/test_accel_pixels.c -o /tmp/test-pixels && /tmp/test-pixels
       - run: cc -std=c99 -O2 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -Iaccel/include -Iexperiments/pixels accel/src/pixels.c tests/test_pixel_fixture.c -o /tmp/test-pixel-fixture && /tmp/test-pixel-fixture
       - run: cc -std=c99 -O2 -Wall -Wextra -Werror -Iexperiments/unified tests/test_unified_menu.c -o /tmp/test-unified-menu && /tmp/test-unified-menu
