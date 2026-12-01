@@ -10,6 +10,8 @@ jobs:
       - run: cc -std=gnu99 -O2 -Wall -Wextra -Werror -Isrc src/vector.c tests/test_vector.c -o /tmp/test-vector && /tmp/test-vector
       - run: cc -std=gnu99 -O2 -Wall -Wextra -Werror -fsanitize=undefined -Isrc src/fixed.c tests/test_fixed.c -o /tmp/test-fixed && /tmp/test-fixed
       - run: cc -std=gnu99 -O2 -Wall -Wextra -Werror -Isrc src/me_workload.c tests/test_me_workload.c -o /tmp/test-me && /tmp/test-me
+      - run: cc -std=gnu99 -O2 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -Isrc src/me_workload.c src/me_exchange.c tests/test_me_exchange.c -o /tmp/test-me-exchange && /tmp/test-me-exchange
+      - run: cc -std=gnu99 -O2 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -Isrc src/me_session.c tests/test_me_session.c -o /tmp/test-me-session && /tmp/test-me-session
       - run: cc -std=gnu99 -O2 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -Isrc src/pcm.c tests/test_pcm.c -o /tmp/test-pcm && /tmp/test-pcm
       - run: cc -std=gnu99 -O2 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -Isrc src/audio_timing.c tests/test_audio_timing.c -o /tmp/test-audio && /tmp/test-audio
       - run: cc -std=gnu99 -O2 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -Isrc src/bench.c src/fixed.c src/pcm.c tests/test_measurement_fixtures.c -o /tmp/test-fixtures && /tmp/test-fixtures
@@ -22,6 +24,7 @@ jobs:
       - run: python3 -m unittest discover -s tests -p test_archive_session.py
       - run: python3 -m unittest discover -s tests -p test_build_manifest.py
       - run: python3 -m unittest discover -s tests -p test_analyze_sessions.py
+      - run: cc -std=gnu99 -O2 -Wall -Wextra -Werror -Iexperiments/me-qual tests/test_me_qual.c -o /tmp/test-me-qual && /tmp/test-me-qual
   psp:
     runs-on: ubuntu-latest
     steps:
@@ -138,3 +141,57 @@ jobs:
             relink-kit/
             licenses/
           if-no-files-found: error
+  me-native-compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: mcidclan/psp-media-engine-mist
+          ref: 5274e64fa5abc5b0a9b667e712646d5f4af040ae
+          path: .me-mist
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: mcidclan/psp-media-engine-custom-core
+          ref: 0668e9770146d66f914c38647758ed8d32f70838
+          path: .me-core
+          persist-credentials: false
+      - name: Compile isolated native worker and transport (no link or execution)
+        run: |
+          set -euo pipefail
+          image="$(cat build/pspdev-image.txt)"
+          [[ "$image" =~ ^pspdev/pspdev@sha256:[0-9a-f]{64}$ ]]
+          test "$(git -C .me-mist rev-parse HEAD)" = 5274e64fa5abc5b0a9b667e712646d5f4af040ae
+          test "$(git -C .me-core rev-parse HEAD)" = 0668e9770146d66f914c38647758ed8d32f70838
+          mkdir -p .me-includes
+          ln -s ../.me-mist .me-includes/me-mist
+          ln -s ../.me-core .me-includes/me-core-mapper
+          docker run --rm --platform linux/amd64 -v "$PWD:/source:ro" -w /source "$image" sh -ec '
+            sdk="$(psp-config --pspsdk-path)"
+            test -f "$sdk/include/pspkernel.h"
+            psp-gcc -std=gnu99 -O2 -G0 -fno-pic -ffreestanding -fno-builtin -Wall -Wextra -Werror -isystem "$sdk/include" -isystem /source/.me-includes -Isrc -c experiments/me-native/mist_adapter.c -o /tmp/mist_adapter.o
+            psp-gcc -std=gnu99 -O2 -G0 -Wall -Wextra -Werror -Isrc -c src/me_session.c -o /tmp/me_session.o
+            psp-gcc -std=gnu99 -O2 -G0 -Wall -Wextra -Werror -Isrc -c src/me_exchange.c -o /tmp/me_exchange.o
+            psp-gcc -G0 -fno-pic -c experiments/me-native/mist_entry.S -o /tmp/mist_entry.o
+            psp-nm /tmp/mist_adapter.o
+            psp-nm /tmp/mist_adapter.o | grep -E " T pspperf_mist_compute$"
+            psp-nm /tmp/mist_entry.o | grep -E " T pspperf_mist_worker$"
+            psp-nm /tmp/mist_entry.o | grep -E " U meMistFinish$"
+            psp-nm /tmp/mist_adapter.o | grep -E " U meMistTrigger$"
+            psp-size /tmp/mist_adapter.o /tmp/me_exchange.o
+          '
+      - name: Compile actual upstream sources and inspect partial link
+        run: |
+          set -euo pipefail
+          image="$(cat build/pspdev-image.txt)"
+          docker run --rm --platform linux/amd64 -v "$PWD:/source:ro" -w /source "$image" sh tools/build_me_partial.sh
+      - name: Build private read-only qualification diagnostic (no execution)
+        run: |
+          set -euo pipefail
+          image="$(cat build/pspdev-image.txt)"
+          docker run --rm --platform linux/amd64 -v "$PWD:/source:ro" -w /source "$image" sh -ec '
+            dir="$(mktemp -d)"
+            cp -R /source/experiments/me-qual "$dir/qual"
+            sh /source/tools/build_me_qual_native.sh "$dir/qual"
+          '

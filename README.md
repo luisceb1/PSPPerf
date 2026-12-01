@@ -19,6 +19,10 @@ The independent [experimental acceleration library](docs/ACCEL_LIBRARY.md) inclu
 ## Unified Lab (0.7-dev)
 The [unified experimental launcher](docs/UNIFIED_LAB.md) combines the two suites in one EBOOT with a menu and separate CSVs, without changing the pinned RC1 baseline. Native build and host menu logic are checked in CI; physical behavior remains unverified.
 
+## Media Engine native interface (research)
+
+See [Media Engine feasibility](docs/MEDIA_ENGINE.md). The independent job mailbox and MIST adapter are compile-only research; native execution, firmware compatibility and safe teardown remain unverified. No existing EBOOT links this adapter.
+
 ## Relinking
 See [object-only relink kit](docs/RELINK.md). CI rebuilds the exact pthread source and links the original PSPPerf application objects against the replacement archive. The evidence artifact includes corresponding source and unlinked application objects, not EBOOT.PBP.
 
