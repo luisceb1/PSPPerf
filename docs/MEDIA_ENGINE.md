@@ -199,3 +199,36 @@ this gate is green. Next task must address hardware qualification
 and a real bounded isolated proof, or explicitly stop if upstream
 cannot provide the required lifecycle. No change to existing PSPPerf
 EBOOTs or PSX-P.
+
+
+## Physical qualification diagnostic — first deployable candidate
+
+80308e1 passed all three jobs on push 46601121890 and PR
+46601128244, including final inert SDK ELF link. Stop adding link
+layers. Build a separate, private opt-in PSPPerfMEQual application
+with a minimal fixed-purpose diagnostic PRX (no MIST linked).
+The kernel module reports sceKernelGetModel, sceKernelDevkitVersion;
+only model 4 and 0x06060110 admit a single fixed read of the witness
+word documented in mcidclan custom-core 0668e97 me-core-mapper.h.
+Record before attempting the read, classify the returned word, and
+record completion. Witness is not a full ME image identity or
+evidence of safe MIST operation. Unknown values do not qualify.
+The read may fault on unexpected mappings despite the model gate;
+this is explicitly experimental. No arbitrary read/write or generic
+kernel-call exports, no hardware register writes, no ME initialization,
+no module-load bypass, no flash or permanent plugins. The launcher
+uses normal module load/start/stop/unload and records actual returns.
+If rejected by CFW, report failure, do not bypass restrictions.
+No worker, no injected code, no DMA modifications.
+
+After CI passes, build on PC with Bash/WSL:
+`bash tools/build_me_qual_local.sh local-builds/me-qual-01`.
+Copy the produced PSPPerfMEQual folder to PSP/GAME on ms0 or ef0.
+Do not place it inside the emulator. Keep PROVENANCE.TXT on PC.
+Cold reboot PSP, no other media homebrew, run once, confirm with CROSS,
+exit with CIRCLE after results. Retrieve MEQUAL.TXT and MEQUAL-K.TXT
+(if present). The app refuses to overwrite an existing report.
+If hang, do not keep trying; full power-off/reboot, recover the report.
+A successful probe qualifies only these observed reads and module
+lifecycle, not MIST initialization, idle proof or restoration.
+Both binaries generated locally, no CI distribution. CI pending.

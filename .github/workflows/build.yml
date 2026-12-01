@@ -24,6 +24,7 @@ jobs:
       - run: python3 -m unittest discover -s tests -p test_archive_session.py
       - run: python3 -m unittest discover -s tests -p test_build_manifest.py
       - run: python3 -m unittest discover -s tests -p test_analyze_sessions.py
+      - run: cc -std=gnu99 -O2 -Wall -Wextra -Werror -Iexperiments/me-qual tests/test_me_qual.c -o /tmp/test-me-qual && /tmp/test-me-qual
   psp:
     runs-on: ubuntu-latest
     steps:
@@ -185,3 +186,12 @@ jobs:
           set -euo pipefail
           image="$(cat build/pspdev-image.txt)"
           docker run --rm --platform linux/amd64 -v "$PWD:/source:ro" -w /source "$image" sh tools/build_me_partial.sh
+      - name: Build private read-only qualification diagnostic (no execution)
+        run: |
+          set -euo pipefail
+          image="$(cat build/pspdev-image.txt)"
+          docker run --rm --platform linux/amd64 -v "$PWD:/source:ro" -w /source "$image" sh -ec '
+            dir="$(mktemp -d)"
+            cp -R /source/experiments/me-qual "$dir/qual"
+            sh /source/tools/build_me_qual_native.sh "$dir/qual"
+          '
