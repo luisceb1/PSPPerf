@@ -91,3 +91,17 @@ The profile is distinct from audio-v1; the analyzer rejects other-profile
 rows. No integration into PSX-P until correctness and repeated hardware
 performance are established. Further VFPU, lookup-table, GE or ME variants
 should be motivated by these measurements, not presumed faster.
+
+## Circular-buffer tap planning
+
+`pspperf_ring_tap_span` is a header-only MIT helper for finding the
+contiguous run of a normalized tap (including multi-element accesses)
+before its circular buffer wraps. `pspperf_ring_span` intersects runs
+for multiple taps and a requested count, producing positions only if
+all inputs are valid and an initial linear run exists. This supports
+DSP delay lines, video rings and other streaming algorithms without
+moving data or changing sample order. Full uint32 input range is covered
+without overflow; the public wrapper is part of the static library.
+The host fixture uses an independent uint64 modulo oracle, multiple
+simultaneous taps, extreme dimensions and no-partial-write checks.
+Native speed is unmeasured; no new benchmark profile or ME dependency.
