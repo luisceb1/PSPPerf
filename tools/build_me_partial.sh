@@ -29,8 +29,9 @@ psp-gcc -std=gnu99 -O2 -G0 -fno-pic -Wall -Wextra -Werror -Isrc \
     -c src/me_exchange.c -o "$out/exchange.o"
 psp-gcc -std=gnu99 -O2 -G0 -fno-pic -Wall -Wextra -Werror -Isrc \
     -c src/me_session.c -o "$out/session.o"
+psp-gcc -G0 -fno-pic -c experiments/me-native/mist_entry.S -o "$out/entry.o"
 psp-gcc -nostdlib -r -o "$out/me-research.o" \
-    "$out/adapter.o" "$out/exchange.o" "$out/session.o" \
+    "$out/entry.o" "$out/adapter.o" "$out/exchange.o" "$out/session.o" \
     "$out/mist.o" "$out/kcall.o" "$out/utils.o" "$out/mapping.o"
 psp-nm "$out/me-research.o" > "$out/symbols.txt"
 psp-nm -u "$out/me-research.o" > "$out/unresolved.txt"
@@ -55,6 +56,36 @@ psp-size "$out/me-research.o"
 # Inspect the actual worker and finish trampoline, including calls,
 # frame allocation and delay slots. Log the disassembly for review.
 # This is evidence for a later ABI audit, not an automatic safety claim.
+psp-objdump -dr "$out/entry.o"
 psp-objdump -dr "$out/adapter.o"
 psp-objdump -dr "$out/mist.o" | sed -n '/<meMistFinish>:/,/^$/p'
 echo "PASS partial MIST link; privilege bridge intentionally unresolved"
+
+# Build the original upstream kernel module and import stubs, without
+# loading or executing any of them. Use the same exported declarations
+# as upstream's CMake build; no local changes to the dependency.
+cmake -S /source/.me-mist/kernel -B "$out/prx-build" -DUSE_PRX_COMPRESSION=OFF
+cmake --build "$out/prx-build" --target kcall_prx
+prx="$out/prx-build/kcall.prx"
+test -s "$prx"
+psp-build-exports -s /source/.me-mist/kernel/exports.exp > "$out/kcall.S"
+test -s "$out/kcall.S"
+psp-gcc -G0 -fno-pic -isystem "$sdk/include" -c "$out/kcall.S" -o "$out/imports.o"
+# Reproduce upstream byte embedding with an ordinary byte array.
+{
+    printf 'unsigned char embedded_kcall[] = {\n'
+    od -An -v -tu1 "$prx" | awk '{for(i=1;i<=NF;i++)printf "%s,",$i; print ""}'
+    printf '};\nunsigned int embedded_kcall_len = sizeof(embedded_kcall);\n'
+} > "$out/embedded.c"
+psp-gcc -G0 -fno-pic -c "$out/embedded.c" -o "$out/embedded.o"
+psp-gcc -nostdlib -r -o "$out/me-with-bridge.o" "$out/me-research.o" "$out/imports.o" "$out/embedded.o"
+psp-nm "$out/me-with-bridge.o" > "$out/bridge-symbols.txt"
+psp-nm -u "$out/me-with-bridge.o" > "$out/bridge-unresolved.txt"
+cat "$out/bridge-unresolved.txt"
+for symbol in kCall_2 kCall_3 embedded_kcall embedded_kcall_len; do
+    grep -E " [TtDdRr] $symbol$" "$out/bridge-symbols.txt"
+    if grep -E " U $symbol$" "$out/bridge-unresolved.txt"; then exit 1; fi
+done
+sha256sum "$prx"
+psp-size "$out/me-with-bridge.o"
+echo "PASS upstream bridge PRX built and import/embedded symbols resolved; no executable or runtime"

@@ -16,7 +16,7 @@ static inline void exchange_barrier(void) {
 /* Entry point for a future audited MIST registration. ME cache functions
  * use the externally selected system table. Backend must publish mapping
  * and instruction/data caches before invoking this callback. */
-int pspperf_mist_worker(int index, void *param) {
+void pspperf_mist_compute(int index, void *param) {
     (void)index;
     me_mailbox *slot=(me_mailbox *)param;
     if(slot && !((uintptr_t)slot&63u)) {
@@ -30,7 +30,6 @@ int pspperf_mist_worker(int index, void *param) {
         meCoreDcacheWritebackRange(&slot->reply,sizeof(slot->reply));
         exchange_barrier();
     }
-    return meMistFinish();
 }
 
 /* Requires a separately audited, exclusively owned and already installed

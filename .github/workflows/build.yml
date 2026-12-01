@@ -172,9 +172,11 @@ jobs:
             psp-gcc -std=gnu99 -O2 -G0 -fno-pic -ffreestanding -fno-builtin -Wall -Wextra -Werror -isystem "$sdk/include" -isystem /source/.me-includes -Isrc -c experiments/me-native/mist_adapter.c -o /tmp/mist_adapter.o
             psp-gcc -std=gnu99 -O2 -G0 -Wall -Wextra -Werror -Isrc -c src/me_session.c -o /tmp/me_session.o
             psp-gcc -std=gnu99 -O2 -G0 -Wall -Wextra -Werror -Isrc -c src/me_exchange.c -o /tmp/me_exchange.o
+            psp-gcc -G0 -fno-pic -c experiments/me-native/mist_entry.S -o /tmp/mist_entry.o
             psp-nm /tmp/mist_adapter.o
-            psp-nm /tmp/mist_adapter.o | grep -E " T pspperf_mist_worker$"
-            psp-nm /tmp/mist_adapter.o | grep -E " U meMistFinish$"
+            psp-nm /tmp/mist_adapter.o | grep -E " T pspperf_mist_compute$"
+            psp-nm /tmp/mist_entry.o | grep -E " T pspperf_mist_worker$"
+            psp-nm /tmp/mist_entry.o | grep -E " U meMistFinish$"
             psp-nm /tmp/mist_adapter.o | grep -E " U meMistTrigger$"
             psp-size /tmp/mist_adapter.o /tmp/me_exchange.o
           '

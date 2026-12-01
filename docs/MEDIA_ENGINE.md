@@ -141,3 +141,32 @@ hardware run. If lifecycle cannot be established through an audited
 MIST extension, evaluate a separately bounded reset-based experiment
 in an isolated session rather than pretending coexistence is proven.
 CI pending.
+
+
+## Explicit callback epilogue and upstream bridge build
+
+01d4265 passed all three jobs on push 46600252461 and PR
+46600262440. Actual disassembly in job 142479403184 shows the
+worker's 24-byte stack frame, restored ra and tail jump to
+meMistFinish with sp restored in its delay slot. Upstream finish
+writes the sentinel in the jump delay slot, so sentinel alone
+still does not prove system-handler idle.
+
+Remove dependence on compiler tail-call optimization: the native
+entry is now an explicit assembly wrapper around the ordinary C
+compute/cache routine, restoring ra and the stack before the tail
+jump to the original MIST finish routine. Preserve normal return
+from the C routine. CI compiles and logs both objects. This verifies
+the intended local frame handling, not the firmware continuation ABI.
+
+Extend the build to construct the pinned upstream unmodified kernel
+PRX using its own CMake project, generate its original import stubs
+and embed its bytes, then resolve kCall_2/3 and embedded_kcall
+symbols in a second relocatable link. Do not upload or run the PRX.
+No EBOOT, no firmware access, no privileged calls executed. SDK
+imports remain unresolved at this stage. The upstream module exposes
+general kernel-call entry points; its mere compilation does not
+qualify its use. Exclusive DMA ownership, safe bounded polling,
+original-entry readback, module unloading, exact image identity and
+independent system-handler idle remain open. No new executable is
+safe to deploy on Go yet. CI pending.
